@@ -466,8 +466,6 @@ public class MainActivity extends BaseActivity {
      */
 
     private void initService() {
-        MediaManager.check(getMediaBrowserListenableFuture());
-
         getMediaBrowserListenableFuture().addListener(() -> {
             try {
                 getMediaBrowserListenableFuture().get().addListener(new Player.Listener() {

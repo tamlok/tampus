@@ -93,7 +93,7 @@ class MediaLibrarySessionCallback(
             return Futures.transform(
                 resolveVoiceQuery(voiceQuery),
                 { resolved ->
-                    saveQueue(resolved.mediaItems)
+                    saveQueue(resolved.mediaItems, resolved.startIndex)
                     resolved
                 },
                 MoreExecutors.directExecutor()
@@ -105,7 +105,7 @@ class MediaLibrarySessionCallback(
         return Futures.transform(
             futureQueue,
             { resolvedItems ->
-                if (!resolvedItems.isNullOrEmpty()) saveQueue(resolvedItems)
+                if (!resolvedItems.isNullOrEmpty()) saveQueue(resolvedItems, startIndex)
                 MediaSession.MediaItemsWithStartPosition(
                     resolvedItems ?: emptyList(),
                     startIndex,
@@ -116,9 +116,12 @@ class MediaLibrarySessionCallback(
         )
     }
 
-    private fun saveQueue(items: List<MediaItem>) {
+    private fun saveQueue(items: List<MediaItem>, initialPlayIndex: Int = C.INDEX_UNSET) {
         val children = items.map { detagForQueue(it) }.mapNotNull { MappingUtil.mapToChild(it) }
-        if (children.isNotEmpty()) QueueRepository().insertAll(children, true, 0)
+        if (children.isNotEmpty()) {
+            val safeIndex = if (initialPlayIndex in children.indices) initialPlayIndex else -1
+            QueueRepository().insertAll(children, true, 0, safeIndex)
+        }
     }
 
     private fun detagForQueue(item: MediaItem): MediaItem {

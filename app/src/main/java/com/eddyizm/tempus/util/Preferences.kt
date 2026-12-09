@@ -42,6 +42,7 @@ object Preferences {
     private const val ALBUM_YEAR_VISIBLE = "album_year_visible"
     private const val SKIP_SILENCE = "skip_silence"
     private const val SHUFFLE_MODE = "shuffle_mode"
+    private const val QUEUE_SHUFFLE_ORDER = "queue_shuffle_order"
     private const val REPEAT_MODE = "repeat_mode"
     private const val IMAGE_CACHE_SIZE = "image_cache_size"
     private const val STREAMING_CACHE_SIZE = "streaming_cache_size"
@@ -555,6 +556,19 @@ object Preferences {
     @JvmStatic
     fun setShuffleModeEnabled(shuffleModeEnabled: Boolean) {
         App.getInstance().preferences.edit().putBoolean(SHUFFLE_MODE, shuffleModeEnabled).apply()
+    }
+
+    @JvmStatic
+    fun getQueueShuffleOrderRaw(): String? {
+        return App.getInstance().preferences.getString(QUEUE_SHUFFLE_ORDER, null)
+    }
+
+    @JvmStatic
+    fun setQueueShuffleOrderRaw(order: String?) {
+        App.getInstance().preferences.edit().apply {
+            if (order.isNullOrEmpty()) remove(QUEUE_SHUFFLE_ORDER)
+            else putString(QUEUE_SHUFFLE_ORDER, order)
+        }.apply()
     }
 
     @JvmStatic

@@ -33,7 +33,6 @@ import com.eddyizm.tempus.subsonic.models.InternetRadioStation;
 import com.eddyizm.tempus.subsonic.models.PodcastEpisode;
 import com.eddyizm.tempus.util.Constants;
 import com.eddyizm.tempus.util.MappingUtil;
-import com.eddyizm.tempus.util.ConnectionUtil;
 import com.eddyizm.tempus.util.Preferences;
 import com.eddyizm.tempus.viewmodel.PlaybackViewModel;
 import com.google.common.util.concurrent.FutureCallback;
@@ -182,6 +181,7 @@ public class MediaManager {
 
                         mediaBrowserListenableFuture.get().stop();
                         mediaBrowserListenableFuture.get().clearMediaItems();
+                        Preferences.setQueueShuffleOrderRaw(null);
                         clearDatabase();
                     }
                 } catch (ExecutionException | InterruptedException e) {
@@ -199,65 +199,6 @@ public class MediaManager {
                         if (mediaBrowserListenableFuture.get().isPlaying()) {
                             mediaBrowserListenableFuture.get().pause();
                         }
-                    }
-                } catch (ExecutionException | InterruptedException e) {
-                    e.printStackTrace();
-                }
-            }, MoreExecutors.directExecutor());
-        }
-    }
-
-    public static void check(ListenableFuture<MediaBrowser> mediaBrowserListenableFuture) {
-        if (mediaBrowserListenableFuture != null) {
-            mediaBrowserListenableFuture.addListener(() -> {
-                try {
-                    if (mediaBrowserListenableFuture.isDone()) {
-                        if (mediaBrowserListenableFuture.get().getMediaItemCount() < 1) {
-                            // The service restores this same queue and waits for the pings first,
-                            // and reaching a browser means that restore is already in flight.
-                            if (ConnectionUtil.pingsOutstanding()) return;
-
-                            List<Child> media = getQueueRepository().getMedia();
-                            if (media != null && media.size() >= 1) {
-                                init(mediaBrowserListenableFuture, media);
-                            }
-                        }
-                    }
-                } catch (ExecutionException | InterruptedException e) {
-                    e.printStackTrace();
-                }
-            }, MoreExecutors.directExecutor());
-        }
-    }
-
-    public static void init(ListenableFuture<MediaBrowser> mediaBrowserListenableFuture, List<Child> media) {
-        if (mediaBrowserListenableFuture != null) {
-            mediaBrowserListenableFuture.addListener(() -> {
-                try {
-                    if (mediaBrowserListenableFuture.isDone()) {
-                        final MediaBrowser browser = mediaBrowserListenableFuture.get();
-
-                        backgroundExecutor.execute(() -> {
-                            final List<MediaItem> items = MappingUtil.mapMediaItems(media);
-                            final Queue lastPlayed = getQueueRepository().getLastPlayedMedia();
-                            final int found = lastPlayed != null
-                                    ? MappingUtil.indexOfMediaId(items, lastPlayed.getId())
-                                    : -1;
-
-                            final int index = found >= 0 ? found : 0;
-                            final long position = found >= 0 ? resumePosition(lastPlayed) : 0;
-
-                            new Handler(Looper.getMainLooper()).post(() -> {
-                                if (LanRemoteSession.isActive()) return;
-                                // The user can start something while we map, and check() only
-                                // tested this before the mapping began. Do not stomp their pick.
-                                if (browser.getMediaItemCount() > 0) return;
-                                browser.clearMediaItems();
-                                browser.setMediaItems(items);
-                                browser.seekTo(index, position);
-                                browser.prepare();
-                            });
-                        });
                     }
                 } catch (ExecutionException | InterruptedException e) {
                     e.printStackTrace();
@@ -290,10 +231,10 @@ public class MediaManager {
 
                             new Handler(Looper.getMainLooper()).post(() -> {
                                 if (LanRemoteSession.isActive()) return;
+                                Preferences.setQueueShuffleOrderRaw(null);
                                 justStarted.set(true);
                                 browser.setMediaItems(items, startIndex, startPositionMs);
                                 browser.prepare();
-
                                 Player.Listener timelineListener = new Player.Listener() {
                                     @Override
                                     public void onTimelineChanged(Timeline timeline, int reason) {
@@ -312,7 +253,7 @@ public class MediaManager {
                                 browser.addListener(timelineListener);
                             });
 
-                            if (!LanRemoteSession.isActive()) enqueueDatabase(media, true, 0);
+                            if (!LanRemoteSession.isActive()) enqueueDatabase(media, true, 0, startIndex);
                         });
                     }
                 } catch (ExecutionException | InterruptedException e) {
@@ -330,6 +271,7 @@ public class MediaManager {
                     if (mediaBrowserListenableFuture.isDone()) {
                         if (LanRemoteSession.isActive()) return;
                         MediaBrowser browser = mediaBrowserListenableFuture.get();
+                        Preferences.setQueueShuffleOrderRaw(null);
                         justStarted.set(true);
                         browser.setMediaItem(MappingUtil.mapMediaItem(media));
                         browser.prepare();
@@ -351,6 +293,7 @@ public class MediaManager {
                     if (mediaBrowserListenableFuture.isDone()) {
                         if (LanRemoteSession.isActive()) return;
                         MediaBrowser mediaBrowser = mediaBrowserListenableFuture.get();
+                        Preferences.setQueueShuffleOrderRaw(null);
                         justStarted.set(true);
                         mediaBrowser.setMediaItem(mediaItem);
                         mediaBrowser.prepare();
@@ -427,14 +370,20 @@ public class MediaManager {
             return;
         }
 
+        List<Child> filtered = dedupAgainstQueue(media, queueTarget);
+        if (filtered.isEmpty()) {
+            Log.d(TAG, "enqueue: all " + media.size() + " items already in queue");
+            return;
+        }
+
         Log.d(TAG, "enqueue");
         int current = player.getCurrentMediaItemIndex();
         if (playImmediatelyAfter && current != C.INDEX_UNSET) {
-            enqueueDatabase(media, false, current + 1);
-            insertPlayNext(queueTarget, player, MappingUtil.mapMediaItems(media));
+            enqueueDatabase(filtered, false, current + 1);
+            insertPlayNext(queueTarget, player, MappingUtil.mapMediaItems(filtered));
         } else {
-            enqueueDatabase(media, false, player.getMediaItemCount());
-            player.addMediaItems(MappingUtil.mapMediaItems(media));
+            enqueueDatabase(filtered, false, player.getMediaItemCount());
+            player.addMediaItems(MappingUtil.mapMediaItems(filtered));
         }
     }
 
@@ -758,19 +707,30 @@ public class MediaManager {
         });
     }
 
+    static List<Child> filterNewItems(List<Child> candidates, Set<String> existingIds) {
+        Set<String> seen = new HashSet<>(existingIds);
+        List<Child> result = new ArrayList<>();
+        if (candidates == null) return result;
+        for (Child child : candidates) {
+            if (child == null || child.getId() == null) continue;
+            if (seen.add(child.getId())) {
+                result.add(child);
+            }
+        }
+        return result;
+    }
+
     private static List<Child> dedupAgainstQueue(List<Child> candidates,
                                                   QueueTarget queueTarget) {
         Player player = queueTarget.livePlayer();
-        if (player == null) return new ArrayList<>(candidates);
+        if (player == null) return filterNewItems(candidates, Collections.emptySet());
 
         Set<String> currentIds = new HashSet<>();
         for (int i = 0; i < player.getMediaItemCount(); i++) {
             currentIds.add(player.getMediaItemAt(i).mediaId);
         }
 
-        return candidates.stream()
-                .filter(child -> !currentIds.contains(child.getId()))
-                .collect(Collectors.toList());
+        return filterNewItems(candidates, currentIds);
     }
 
     public static void saveChronology(MediaItem mediaItem) {
@@ -793,6 +753,10 @@ public class MediaManager {
 
     private static void enqueueDatabase(List<Child> media, boolean reset, int afterIndex) {
         getQueueRepository().insertAll(media, reset, afterIndex);
+    }
+
+    private static void enqueueDatabase(List<Child> media, boolean reset, int afterIndex, int initialPlayIndex) {
+        getQueueRepository().insertAll(media, reset, afterIndex, initialPlayIndex);
     }
 
     private static void enqueueDatabase(Child media, boolean reset, int afterIndex) {

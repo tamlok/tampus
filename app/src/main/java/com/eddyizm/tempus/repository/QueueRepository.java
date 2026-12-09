@@ -272,8 +272,10 @@ public class QueueRepository {
             }
 
             Queue queueItem = new Queue(media);
+            if (reset) {
+                queueItem.setLastPlay(System.currentTimeMillis());
+            }
             mediaList.add(insertionIndex, queueItem);
-
             for (int i = 0; i < mediaList.size(); i++) {
                 mediaList.get(i).setTrackOrder(i);
             }
@@ -291,6 +293,10 @@ public class QueueRepository {
     }
 
     public void insertAll(List<Child> toAdd, boolean reset, int afterIndex) {
+        insertAll(toAdd, reset, afterIndex, -1);
+    }
+
+    public void insertAll(List<Child> toAdd, boolean reset, int afterIndex, int initialPlayIndex) {
         dbExecutor.execute(() -> {
             List<Queue> media = new ArrayList<>();
             int insertionIndex = afterIndex;
@@ -317,6 +323,10 @@ public class QueueRepository {
                 int idx = insertionIndex + i;
                 Queue queueItem = new Queue(filteredToAdd.get(i));
                 finalMedia.add(idx, queueItem);
+            }
+
+            if (reset && initialPlayIndex >= 0 && initialPlayIndex < finalMedia.size()) {
+                finalMedia.get(initialPlayIndex).setLastPlay(System.currentTimeMillis());
             }
 
             for (int i = 0; i < finalMedia.size(); i++) {

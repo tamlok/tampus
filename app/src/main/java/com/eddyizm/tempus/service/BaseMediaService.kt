@@ -125,6 +125,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
     private val queueSyncHandler = Handler(Looper.getMainLooper())
     private var hasPlayedSinceRestore = false
+    private var isRestoringQueue = false
     private val queueSyncRunnable = object : Runnable {
         override fun run() {
             if (serviceDestroyed) return
@@ -275,6 +276,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 newOrder.add(curPos + 1 + j, req.insertPos + j)
             }
             player.shuffleOrder = DefaultShuffleOrder(newOrder.toIntArray(), Random.nextLong())
+            persistShuffleOrder(player)
             Log.d(TAG, "playNextFixup: ${req.count} item(s) moved to shuffle position ${curPos + 1}")
             playNextQueue.removeFirst()
         }
@@ -325,8 +327,24 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                     restorePlayerFromQueue(player)
                     return@post
                 }
-                player.setMediaItems(mediaItems, lastIndex, lastPosition)
-                player.prepare()
+                val savedShuffleOrder = if (player is ExoPlayer && player.shuffleModeEnabled) {
+                    ShuffleOrderPersistence.parseAndValidate(
+                        Preferences.getQueueShuffleOrderRaw(),
+                        mediaItems.size
+                    )
+                } else {
+                    null
+                }
+                isRestoringQueue = true
+                try {
+                    player.setMediaItems(mediaItems, lastIndex, lastPosition)
+                    if (player is ExoPlayer && savedShuffleOrder != null) {
+                        player.shuffleOrder = DefaultShuffleOrder(savedShuffleOrder, Random.nextLong())
+                    }
+                    player.prepare()
+                } finally {
+                    isRestoringQueue = false
+                }
                 updateWidget(player)
             }
         }.start()
@@ -406,7 +424,10 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                     }
                 }
                 // --- End add for AA ---
-                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK || reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK ||
+                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
+                    (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && !isRestoringQueue)
+                ) {
                     MediaManager.setLastPlayedTimestamp(mediaItem)
                 }
 
@@ -438,6 +459,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             override fun onTimelineChanged(timeline: Timeline, reason: Int) {
                 Log.d(TAG, "onTimelineChanged reason=$reason")
                 tryApplyPlayNextFixup()
+                persistShuffleOrder(player)
                 try {
                     ReplayGainUtil.prefetchQueueGains(player)
                 } catch (t: Throwable) {
@@ -460,7 +482,9 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                         ?.handle(player, currentMediaItem, this@BaseMediaService)
                         ?: false
 
-                    if (player.nextMediaItemIndex == C.INDEX_UNSET) {
+                    if (player.nextMediaItemIndex == C.INDEX_UNSET &&
+                        (hasPlayedSinceRestore || player.isPlaying || player.playWhenReady)
+                    ) {
                         if (!handled && Preferences.isContinuousPlayEnabled()) {
                             MediaManager.continuousPlay(currentMediaItem, this@BaseMediaService)
                         }
@@ -483,6 +507,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                         }
                         player.shuffleOrder =
                             DefaultShuffleOrder(shuffledList, Random.nextLong())
+                        persistShuffleOrder(player)
                     }
                 }
             }
@@ -580,10 +605,22 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 Log.d(TAG, "onIsPlayingChanged " + player.currentMediaItemIndex + " isPlaying=" + isPlaying)
                 if (isPlaying) {
+                    val firstPlayAfterRestore = !hasPlayedSinceRestore
                     hasPlayedSinceRestore = true
                     finishedMediaId = null
+                    if (firstPlayAfterRestore && player.nextMediaItemIndex == C.INDEX_UNSET) {
+                        player.currentMediaItem?.let { currentMediaItem ->
+                            val handled = MediaServiceExtensionRegistry.handler
+                                ?.handle(player, currentMediaItem, this@BaseMediaService)
+                                ?: false
+                            if (!handled && Preferences.isContinuousPlayEnabled()) {
+                                MediaManager.continuousPlay(currentMediaItem, this@BaseMediaService)
+                            }
+                        }
+                    }
                 }
                 if (!isPlaying) {
+                    persistShuffleOrder(player)
                     MediaManager.setResumePoint(
                         player.currentMediaItem,
                         if (player.playbackState == Player.STATE_ENDED) 0L else player.currentPosition
@@ -687,6 +724,11 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
                 Preferences.setShuffleModeEnabled(shuffleModeEnabled)
+                if (shuffleModeEnabled) {
+                    persistShuffleOrder(player)
+                } else {
+                    Preferences.setQueueShuffleOrderRaw(null)
+                }
             }
 
             override fun onRepeatModeChanged(repeatMode: Int) {
@@ -862,6 +904,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = mediaLibrarySession.player
 
+        persistShuffleOrder(player)
         if (!player.playWhenReady || player.mediaItemCount == 0) {
             // App swiped away while paused - write the final position so the resume
             // point (and server bookmark) reflect exactly where the user stopped.
@@ -890,6 +933,9 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
     override fun onDestroy() {
         QueuePreloader.cancel()
+        if (::mediaLibrarySession.isInitialized) {
+            persistShuffleOrder(mediaLibrarySession.player)
+        }
         serviceDestroyed = true
         // Process scoped, so it outlives the service unless it is cleared here.
         MediaServiceExtensionRegistry.handler = null
@@ -1066,6 +1112,20 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         player.currentMediaItem?.mediaId?.let { id ->
             QueueRepository().savePlayQueueToServer(id, player.currentPosition)
         }
+    }
+
+    private fun isPersistedMusicQueue(player: Player): Boolean {
+        if (player.mediaItemCount == 0) return false
+        val type = player.currentMediaItem?.mediaMetadata?.extras?.getString("type")
+        return type != Constants.MEDIA_TYPE_RADIO && type != Constants.MEDIA_TYPE_PODCAST
+    }
+
+    private fun persistShuffleOrder(player: Player) {
+        if (isRestoringQueue) return
+        if (player !is ExoPlayer || !player.shuffleModeEnabled) return
+        if (!isPersistedMusicQueue(player)) return
+        val order = ShuffleOrderPersistence.extractOrder(player.currentTimeline) ?: return
+        Preferences.setQueueShuffleOrderRaw(ShuffleOrderPersistence.serialize(order))
     }
 
     private fun scheduleWidgetUpdates() {
