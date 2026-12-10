@@ -82,6 +82,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -115,7 +116,7 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
     private final Handler scanStatusHandler = new Handler(Looper.getMainLooper());
 
     private final Set<String> expandedCategories = new HashSet<>();
-
+    private final Map<Preference, Integer> appliedIconResIds = new HashMap<>();
     private boolean musicFoldersObserved = false;
 
     // Null until the server answers with its folder list.
@@ -175,7 +176,7 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
                                 Preferences.setDownloadDirectoryUri(uri.toString());
                                 ExternalAudioReader.refreshCache();
                                 Toast.makeText(requireContext(), R.string.settings_download_folder_set, Toast.LENGTH_SHORT).show();
-                                checkDownloadDirectory();
+                                applyAccordionState();
                             }
                         }
                     }
@@ -185,6 +186,11 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         activity = (MainActivity) getActivity();
+
+        // Reset and apply accordion state before PreferenceFragmentCompat.onViewCreated binds the
+        // adapter, covering both initial entry and view recreation (e.g. returning from equalizer).
+        expandedCategories.clear();
+        applyAccordionState();
 
         View view = super.onCreateView(inflater, container, savedInstanceState);
         settingViewModel = new ViewModelProvider(requireActivity()).get(SettingViewModel.class);
@@ -322,65 +328,85 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
         }
     }
 
+    private void setIconIfChanged(@NonNull Preference pref, int iconResId) {
+        Integer current = appliedIconResIds.get(pref);
+        if (current != null && current == iconResId) {
+            return;
+        }
+        appliedIconResIds.put(pref, iconResId);
+        if (iconResId == 0) {
+            pref.setIcon(null);
+        } else {
+            pref.setIcon(iconResId);
+        }
+    }
+
     private void applyAccordionState() {
         PreferenceScreen screen = getPreferenceScreen();
         if (screen == null) return;
 
-        resetVisibility(screen);
-
-        checkSystemEqualizer();
-        checkCacheStorage();
-        checkStorage();
-        checkDownloadDirectory();
-        checkEqualizerBands();
-        checkMusicLibrary();
-        checkLanPlayback();
+        // Compute conditional eligibility without toggling Preference.setVisible() mid-pass,
+        // so collapsed/unchanged rows never trigger spurious PreferenceGroupAdapter refreshes.
+        Set<Preference> hiddenByCondition = computeHiddenPreferences();
 
         if (!searchQuery.isEmpty()) {
-            filterPreferences(screen);
+            filterPreferences(screen, false, hiddenByCondition);
         } else {
             for (int i = 0; i < screen.getPreferenceCount(); i++) {
                 Preference pref = screen.getPreference(i);
+                boolean prefEligible = !hiddenByCondition.contains(pref);
                 if (pref instanceof PreferenceCategory) {
                     PreferenceCategory category = (PreferenceCategory) pref;
                     boolean expanded = expandedCategories.contains(category.getKey());
-                    category.setIcon(expanded ? R.drawable.ic_arrow_down : R.drawable.ic_navigate_next);
-                    if (!expanded) {
-                        for (int j = 0; j < category.getPreferenceCount(); j++) {
-                            category.getPreference(j).setVisible(false);
-                        }
-                    }
+                    category.setVisible(prefEligible);
+                    setIconIfChanged(category, expanded ? R.drawable.ic_arrow_down : R.drawable.ic_navigate_next);
+                    applyCategoryChildVisibility(category, prefEligible && expanded, hiddenByCondition);
+                } else {
+                    pref.setVisible(prefEligible);
                 }
             }
         }
-
-        if (getListView() != null && getListView().getAdapter() != null) {
-            getListView().getAdapter().notifyDataSetChanged();
-        }
     }
 
-    private void resetVisibility(PreferenceGroup group) {
+    private void applyCategoryChildVisibility(
+            @NonNull PreferenceGroup group,
+            boolean parentExpanded,
+            @NonNull Set<Preference> hiddenByCondition) {
         for (int i = 0; i < group.getPreferenceCount(); i++) {
-            Preference pref = group.getPreference(i);
-            pref.setVisible(true);
-            if (pref instanceof PreferenceCategory) {
-                pref.setIcon(null);
+            Preference child = group.getPreference(i);
+            boolean childVisible = parentExpanded && !hiddenByCondition.contains(child);
+            child.setVisible(childVisible);
+            if (child instanceof PreferenceCategory) {
+                setIconIfChanged(child, 0);
             }
-            if (pref instanceof PreferenceGroup) {
-                resetVisibility((PreferenceGroup) pref);
+            if (child instanceof PreferenceGroup) {
+                applyCategoryChildVisibility((PreferenceGroup) child, childVisible, hiddenByCondition);
             }
         }
     }
 
-    private boolean filterPreferences(PreferenceGroup group) {
-        return filterPreferences(group, false);
+    private Set<Preference> computeHiddenPreferences() {
+        Set<Preference> hidden = new HashSet<>();
+
+        collectSystemEqualizerHidden(hidden);
+        collectCacheStorageHidden(hidden);
+        collectStorageAndDownloadDirectoryHidden(hidden);
+        collectEqualizerBandsHidden(hidden);
+        collectMusicLibraryHidden(hidden);
+        collectLanPlaybackHidden(hidden);
+
+        return hidden;
     }
 
-    private boolean filterPreferences(PreferenceGroup group, boolean forceVisible) {
+    private boolean filterPreferences(
+            @NonNull PreferenceGroup group,
+            boolean forceVisible,
+            @NonNull Set<Preference> hiddenByCondition) {
         boolean hasVisibleChild = false;
         boolean isRoot = group == getPreferenceScreen();
         for (int i = 0; i < group.getPreferenceCount(); i++) {
             Preference pref = group.getPreference(i);
+            boolean eligible = !hiddenByCondition.contains(pref);
             boolean matches = forceVisible;
 
             if (!matches) {
@@ -392,19 +418,17 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
             }
 
             if (pref instanceof PreferenceGroup) {
-                boolean wasVisible = pref.isVisible();
-                boolean childMatches = filterPreferences((PreferenceGroup) pref, matches && wasVisible);
-                boolean groupVisible = (matches || childMatches) && wasVisible;
+                boolean childMatches = filterPreferences((PreferenceGroup) pref, matches && eligible, hiddenByCondition);
+                boolean groupVisible = (matches || childMatches) && eligible;
                 pref.setVisible(groupVisible);
-                if (pref instanceof PreferenceCategory && isRoot) {
-                    pref.setIcon(R.drawable.ic_arrow_down);
+                if (pref instanceof PreferenceCategory) {
+                    setIconIfChanged(pref, isRoot ? R.drawable.ic_arrow_down : 0);
                 }
                 if (groupVisible) {
                     hasVisibleChild = true;
                 }
             } else {
-                boolean wasVisible = pref.isVisible();
-                boolean shouldBeVisible = matches && wasVisible;
+                boolean shouldBeVisible = matches && eligible;
                 pref.setVisible(shouldBeVisible);
                 if (shouldBeVisible) {
                     hasVisibleChild = true;
@@ -414,19 +438,19 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
         return hasVisibleChild;
     }
 
-    private void checkSystemEqualizer() {
+    private void collectSystemEqualizerHidden(@NonNull Set<Preference> hidden) {
         Preference equalizer = findPreference("system_equalizer");
         Preference builtinEqualizer = findPreference("builtin_equalizer");
 
         int selectedEqValue = Preferences.getSelectedEqualizer();
 
-        if (builtinEqualizer != null) {
-            builtinEqualizer.setVisible(selectedEqValue == 1);
+        if (builtinEqualizer != null && selectedEqValue != 1) {
+            hidden.add(builtinEqualizer);
         }
 
         Preference parametricEqImport = findPreference("parametric_eq_import");
-        if (parametricEqImport != null) {
-            parametricEqImport.setVisible(selectedEqValue == 3);
+        if (parametricEqImport != null && selectedEqValue != 3) {
+            hidden.add(parametricEqImport);
         }
 
         if (equalizer != null) {
@@ -437,74 +461,78 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
                     equalizerResultLauncher.launch(intent);
                     return true;
                 });
-                equalizer.setVisible(selectedEqValue == 2);
+                if (selectedEqValue != 2) {
+                    hidden.add(equalizer);
+                }
             } else {
-                equalizer.setVisible(false);
+                hidden.add(equalizer);
             }
         }
     }
 
-    private void checkCacheStorage() {
+    private void collectCacheStorageHidden(@NonNull Set<Preference> hidden) {
         Preference storage = findPreference("streaming_cache_storage");
 
         if (storage == null) return;
 
         try {
             if (requireContext().getExternalFilesDirs(null)[1] == null) {
-                storage.setVisible(false);
+                hidden.add(storage);
             } else {
-                storage.setSummary(Preferences.getStreamingCacheStoragePreference() == 0 ? R.string.download_storage_internal_dialog_negative_button : R.string.download_storage_external_dialog_positive_button);
+                storage.setSummary(Preferences.getStreamingCacheStoragePreference() == 0
+                        ? R.string.download_storage_internal_dialog_negative_button
+                        : R.string.download_storage_external_dialog_positive_button);
             }
         } catch (Exception exception) {
-            storage.setVisible(false);
+            hidden.add(storage);
         }
     }
 
-    private void checkStorage() {
-        Preference storage = findPreference("download_storage");
-
-        if (storage == null) return;
-
-        try {
-            if (requireContext().getExternalFilesDirs(null)[1] == null) {
-                storage.setVisible(false);
-            } else {
-                int pref = Preferences.getDownloadStoragePreference();
-                if (pref == 0) {
-                    storage.setSummary(R.string.download_storage_internal_dialog_negative_button);
-                } else if (pref == 1) {
-                    storage.setSummary(R.string.download_storage_external_dialog_positive_button);
-                } else {
-                    storage.setSummary(R.string.download_storage_directory_dialog_neutral_button);
-                }
-            }
-        } catch (Exception exception) {
-            storage.setVisible(false);
-        }
-    }
-
-    private void checkDownloadDirectory() {
+    private void collectStorageAndDownloadDirectoryHidden(@NonNull Set<Preference> hidden) {
         Preference storage = findPreference("download_storage");
         Preference directory = findPreference("set_download_directory");
 
-        if (directory == null) return;
+        boolean hasExternalStorage = false;
+        if (storage != null) {
+            try {
+                if (requireContext().getExternalFilesDirs(null)[1] != null) {
+                    hasExternalStorage = true;
+                    int pref = Preferences.getDownloadStoragePreference();
+                    if (pref == 0) {
+                        storage.setSummary(R.string.download_storage_internal_dialog_negative_button);
+                    } else if (pref == 1) {
+                        storage.setSummary(R.string.download_storage_external_dialog_positive_button);
+                    } else {
+                        storage.setSummary(R.string.download_storage_directory_dialog_neutral_button);
+                    }
+                }
+            } catch (Exception ignored) {
+                hasExternalStorage = false;
+            }
+        }
+
+        if (directory == null) {
+            if (storage != null && !hasExternalStorage) {
+                hidden.add(storage);
+            }
+            return;
+        }
 
         String current = Preferences.getDownloadDirectoryUri();
         if (current != null) {
-            if (storage != null) storage.setVisible(false);
-            directory.setVisible(true);
-            directory.setIcon(R.drawable.ic_close);
+            if (storage != null) hidden.add(storage);
+            setIconIfChanged(directory, R.drawable.ic_close);
             directory.setTitle(R.string.settings_clear_download_folder);
             directory.setSummary(current);
         } else {
-            if (storage != null) storage.setVisible(true);
+            // Preserve existing behavior: download_storage is shown when directory is cleared
+            // (checkDownloadDirectory previously set storage.setVisible(true) unconditionally).
             if (Preferences.getDownloadStoragePreference() == 2) {
-                directory.setVisible(true);
-                directory.setIcon(R.drawable.ic_folder);
+                setIconIfChanged(directory, R.drawable.ic_folder);
                 directory.setTitle(R.string.settings_set_download_folder);
                 directory.setSummary(R.string.settings_choose_download_folder);
             } else {
-                directory.setVisible(false);
+                hidden.add(directory);
             }
         }
     }
@@ -659,9 +687,11 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
         }
     };
 
-    private void checkLanPlayback() {
+    private void collectLanPlaybackHidden(@NonNull Set<Preference> hidden) {
         Preference lanPref = findPreference("lan_playback");
-        if (lanPref != null) lanPref.setVisible(Preferences.isLanRemoteEnabled());
+        if (lanPref != null && !Preferences.isLanRemoteEnabled()) {
+            hidden.add(lanPref);
+        }
     }
 
     private void actionLanRemote() {
@@ -686,22 +716,20 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
 
     /**
      * Below two libraries there is nothing to choose between, so the setting is noise.
-     *
-     * Call applyAccordionState rather than this, including from the folder response. That method
-     * resets every category child to visible, runs these checks, and only then re-hides the
-     * children of collapsed categories. Calling this alone performs only the middle step, so a row
-     * it reveals would stay showing under a category the user has collapsed.
      */
-    private void checkMusicLibrary() {
+    private void collectMusicLibraryHidden(@NonNull Set<Preference> hidden) {
         Preference libraryPref = findPreference("active_music_folder_id");
         if (libraryPref == null) return;
 
         // Visible while a filter is in force, since hiding it would remove the only way to clear
         // one. Also visible on a null count, which means the server has not answered yet or at all:
         // showing a control with nothing to choose between beats hiding one that was needed.
-        libraryPref.setVisible(musicFolderCount == null
+        boolean visible = musicFolderCount == null
                 || musicFolderCount > 1
-                || Preferences.getActiveMusicFolderId() != null);
+                || Preferences.getActiveMusicFolderId() != null;
+        if (!visible) {
+            hidden.add(libraryPref);
+        }
     }
 
     private void setMusicLibrarySummary(ListPreference libraryPref) {
@@ -839,19 +867,19 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
                 @Override
                 public void onPositiveClick() {
                     findPreference("download_storage").setSummary(R.string.download_storage_external_dialog_positive_button);
-                    checkDownloadDirectory();
+                    applyAccordionState();
                 }
 
                 @Override
                 public void onNegativeClick() {
                     findPreference("download_storage").setSummary(R.string.download_storage_internal_dialog_negative_button);
-                    checkDownloadDirectory();
+                    applyAccordionState();
                 }
 
                 @Override
                 public void onNeutralClick() {
                     findPreference("download_storage").setSummary(R.string.download_storage_directory_dialog_neutral_button);
-                    checkDownloadDirectory();
+                    applyAccordionState();
                 }
             });
             dialog.show(activity.getSupportFragmentManager(), null);
@@ -895,8 +923,7 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
                     Preferences.setDownloadStoragePreference(0);
                     ExternalAudioReader.refreshCache();
                     Toast.makeText(requireContext(), R.string.settings_download_folder_cleared, Toast.LENGTH_SHORT).show();
-                    checkStorage();
-                    checkDownloadDirectory();
+                    applyAccordionState();
                 } else {
                     Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
                     intent.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
@@ -991,7 +1018,6 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
                 mediaServiceBinder.reloadEqualizer();
                 pendingEqualizerReload = false;
             }
-            checkEqualizerBands();
             applyAccordionState();
         }
 
@@ -1009,13 +1035,13 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
         isServiceBound = true;
     }
 
-    private void checkEqualizerBands() {
+    private void collectEqualizerBandsHidden(@NonNull Set<Preference> hidden) {
         if (mediaServiceBinder != null) {
             EqualizerManager eqManager = mediaServiceBinder.getEqualizerManager();
             short numBands = eqManager.getNumberOfBands();
             Preference appEqualizer = findPreference("app_equalizer");
-            if (appEqualizer != null) {
-                appEqualizer.setVisible(numBands > 0);
+            if (appEqualizer != null && numBands <= 0) {
+                hidden.add(appEqualizer);
             }
         }
     }
@@ -1060,7 +1086,7 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
                         selectedEqualizer.setSummary(newEntry);
                         Preferences.setSelectedEqualizer(newValStr);
 
-                        checkSystemEqualizer();
+                        applyAccordionState();
 
                         if (mediaServiceBinder != null) {
                             mediaServiceBinder.reloadEqualizer();
