@@ -1,4 +1,5 @@
 # AGENTS.md - Tempus (Android Subsonic Client)
+This repo is a fork of the upstream [Tempus](https://github.com/eddyizm/tempus). We will continually merge upstream repo changes back to this repo. We need to keep our changes as standalone and decoupled as possible to avoid merge conflicts, while keeping the fork repo behaviors.
 
 ## Project Overview
 **Tempus** is an open-source Android music client for Subsonic servers. Two product flavors:
