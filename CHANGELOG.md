@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.0](https://github.com/tamlok/tampus/releases/tag/v1.0.0) (2026-12-11)
+First release of **tampus** (forked from Tempus v4.34.0).
+
+## What's Changed
+* feat: rebrand app to tampus with navy-teal-mint-cream icons and update checks pointing to `tamlok/tampus`
+* feat: add Server radio stations section to Home Radio tab
+* feat: add Favorite songs shuffle entry to Home Playlists section
+* feat: use OpenSubsonic `getSonicSimilarTracks` for track instant mix and continuous play
+* feat(player): add 3-state lyrics toggle with persistence and landscape inline mode
+* feat(playback): add auto play on start setting
+* feat: make landscape album/playlist left pane fixed with two-column info
+* fix(queue): preserve queue state, shuffle order, and resume target across restarts
+* fix: prevent settings General category flash on load
+
 ## [4.34.0](https://github.com/eddyizm/tempus/releases/tag/v4.34.0) (2026-12-09)
 ## What's Changed
 * fix: mTLS certificate window does not appear by @tvillega in https://github.com/eddyizm/tempus/pull/1338
