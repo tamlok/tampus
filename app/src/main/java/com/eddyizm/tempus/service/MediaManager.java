@@ -44,6 +44,7 @@ import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.function.BooleanSupplier;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -214,10 +215,22 @@ public class MediaManager {
 
     @OptIn(markerClass = UnstableApi.class)
     public static void startQueue(ListenableFuture<MediaBrowser> mediaBrowserListenableFuture, List<Child> media, int startIndex, long startPositionMs) {
+        startQueue(mediaBrowserListenableFuture, media, startIndex, startPositionMs, null);
+    }
+
+    @OptIn(markerClass = UnstableApi.class)
+    public static void startQueue(
+            ListenableFuture<MediaBrowser> mediaBrowserListenableFuture,
+            List<Child> media,
+            int startIndex,
+            long startPositionMs,
+            @Nullable BooleanSupplier isStillValid) {
+        if (isStillValid != null && !isStillValid.getAsBoolean()) return;
         if (LanRemoteSession.routeSongs(media, "replace", startIndex, startPositionMs)) return;
         if (mediaBrowserListenableFuture != null) {
 
             mediaBrowserListenableFuture.addListener(() -> {
+                if (isStillValid != null && !isStillValid.getAsBoolean()) return;
                 try {
                     if (mediaBrowserListenableFuture.isDone()) {
                         final MediaBrowser browser = mediaBrowserListenableFuture.get();
@@ -227,9 +240,12 @@ public class MediaManager {
                         // directExecutor on the click thread, so a large list froze the UI.
                         // Only the player calls go back to main.
                         backgroundExecutor.execute(() -> {
+                            if (isStillValid != null && !isStillValid.getAsBoolean()) return;
                             final List<MediaItem> items = MappingUtil.mapMediaItems(media);
+                            if (isStillValid != null && !isStillValid.getAsBoolean()) return;
 
                             new Handler(Looper.getMainLooper()).post(() -> {
+                                if (isStillValid != null && !isStillValid.getAsBoolean()) return;
                                 if (LanRemoteSession.isActive()) return;
                                 Preferences.setQueueShuffleOrderRaw(null);
                                 justStarted.set(true);
@@ -238,6 +254,10 @@ public class MediaManager {
                                 Player.Listener timelineListener = new Player.Listener() {
                                     @Override
                                     public void onTimelineChanged(Timeline timeline, int reason) {
+                                        if (isStillValid != null && !isStillValid.getAsBoolean()) {
+                                            browser.removeListener(this);
+                                            return;
+                                        }
                                         int itemCount = browser.getMediaItemCount();
                                         if (itemCount > 0 && startIndex >= 0 && startIndex < itemCount) {
                                             if (LanRemoteSession.isActive()) { browser.removeListener(this); return; }
@@ -251,9 +271,8 @@ public class MediaManager {
                                 };
 
                                 browser.addListener(timelineListener);
+                                enqueueDatabase(media, true, 0, startIndex);
                             });
-
-                            if (!LanRemoteSession.isActive()) enqueueDatabase(media, true, 0, startIndex);
                         });
                     }
                 } catch (ExecutionException | InterruptedException e) {
