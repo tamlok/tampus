@@ -10,12 +10,16 @@ import android.widget.Filterable;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.resource.bitmap.CenterCrop;
+import com.bumptech.glide.load.resource.bitmap.RoundedCorners;
 import com.eddyizm.tempus.R;
 import com.eddyizm.tempus.databinding.ItemHorizontalPlaylistBinding;
 import com.eddyizm.tempus.glide.CustomGlideRequest;
 import com.eddyizm.tempus.interfaces.ClickCallback;
 import com.eddyizm.tempus.subsonic.models.Playlist;
 import com.eddyizm.tempus.util.Constants;
+import com.eddyizm.tempus.util.FavoriteSongsPlaylistHelper;
 import com.eddyizm.tempus.util.MusicUtil;
 
 import java.util.ArrayList;
@@ -80,6 +84,18 @@ public class PlaylistHorizontalAdapter extends RecyclerView.Adapter<PlaylistHori
         Playlist playlist = playlists.get(position);
 
         holder.item.playlistTitleTextView.setText(playlist.getName());
+
+        if (FavoriteSongsPlaylistHelper.isFavoriteSongsPlaylist(playlist)) {
+            holder.item.playlistSubtitleTextView.setText(R.string.home_favorite_songs_playlist_subtitle);
+            holder.item.playlistMoreButton.setVisibility(View.GONE);
+            Glide.with(holder.itemView.getContext())
+                    .load(R.drawable.ic_placeholder_favorite_playlist)
+                    .transform(new CenterCrop(), new RoundedCorners(CustomGlideRequest.CORNER_RADIUS))
+                    .into(holder.item.playlistCoverImageView);
+            return;
+        }
+
+        holder.item.playlistMoreButton.setVisibility(View.VISIBLE);
         holder.item.playlistSubtitleTextView.setText(holder.itemView.getContext().getString(R.string.playlist_counted_tracks, playlist.getSongCount(), MusicUtil.getReadableDurationString(playlist.getDuration(), false)));
 
         CustomGlideRequest.Builder
@@ -124,15 +140,23 @@ public class PlaylistHorizontalAdapter extends RecyclerView.Adapter<PlaylistHori
         }
 
         public void onClick() {
+            int position = getBindingAdapterPosition();
+            if (position == RecyclerView.NO_POSITION) return;
             Bundle bundle = new Bundle();
-            bundle.putParcelable(Constants.PLAYLIST_OBJECT, playlists.get(getBindingAdapterPosition()));
+            bundle.putParcelable(Constants.PLAYLIST_OBJECT, playlists.get(position));
 
             click.onPlaylistClick(bundle);
         }
 
         public boolean onLongClick(View v) {
+            int position = getBindingAdapterPosition();
+            if (position == RecyclerView.NO_POSITION) return false;
+            Playlist playlist = playlists.get(position);
+            if (FavoriteSongsPlaylistHelper.isFavoriteSongsPlaylist(playlist)) {
+                return false;
+            }
             Bundle bundle = new Bundle();
-            bundle.putParcelable(Constants.PLAYLIST_OBJECT, playlists.get(getBindingAdapterPosition()));
+            bundle.putParcelable(Constants.PLAYLIST_OBJECT, playlist);
 
             click.onPlaylistLongClick(bundle);
 

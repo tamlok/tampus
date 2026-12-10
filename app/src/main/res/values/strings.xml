@@ -219,6 +219,10 @@
     <string name="home_title_new_releases">New releases</string>
     <string name="home_title_newest_podcasts">Newest podcasts</string>
     <string name="home_title_pinned_playlists">Playlists</string>
+    <string name="home_favorite_songs_playlist_title">Favorite songs</string>
+    <string name="home_favorite_songs_playlist_subtitle">Shuffle all favorite songs</string>
+    <string name="home_favorite_songs_empty">No favorite songs found</string>
+    <string name="home_favorite_songs_load_failed">Could not load favorite songs</string>
     <string name="home_title_podcast_channels">Channels</string>
     <string name="home_title_podcast_channels_see_all_button">See all</string>
     <string name="home_title_radio_station">Radio stations</string>

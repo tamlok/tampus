@@ -375,7 +375,7 @@ Two things to know:
 
 ### Sorting playlists
 
-Open the full playlist list with **See all** next to Playlists on Home or Library, and tap the sort button to change the order. The same choice is under **Settings → Playlist → Playlist sorting**. It also orders the Playlists row on Home, which shows up to 20 playlists, and the list you pick from when you add songs to a playlist. Tempus remembers it.
+Open the full playlist list with **See all** next to Playlists on Home or Library, and tap the sort button to change the order. The same choice is under **Settings → Playlist → Playlist sorting**. It also orders the Playlists row on Home, which pins a **Favorite songs** shortcut first (tapping it fetches all your starred tracks from the server and starts a shuffled queue) followed by up to 20 playlists, and the list you pick from when you add songs to a playlist. Tempus remembers it.
 
 - **Name** sorts A to Z. This is the default.
 - **Random** shuffles the list.

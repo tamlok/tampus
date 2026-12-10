@@ -44,6 +44,8 @@ import com.eddyizm.tempus.service.MediaService;
 import com.eddyizm.tempus.subsonic.models.AlbumID3;
 import com.eddyizm.tempus.subsonic.models.ArtistID3;
 import com.eddyizm.tempus.subsonic.models.Child;
+import com.eddyizm.tempus.subsonic.base.ApiResponse;
+import com.eddyizm.tempus.subsonic.models.Playlist;
 import com.eddyizm.tempus.subsonic.models.Share;
 import com.eddyizm.tempus.ui.activity.MainActivity;
 import com.eddyizm.tempus.ui.adapter.AlbumAdapter;
@@ -61,6 +63,7 @@ import com.eddyizm.tempus.ui.dialog.HomeRearrangementDialog;
 import com.eddyizm.tempus.util.Constants;
 import com.eddyizm.tempus.util.DownloadUtil;
 import com.eddyizm.tempus.util.ExternalAudioReader;
+import com.eddyizm.tempus.util.FavoriteSongsPlaylistHelper;
 import com.eddyizm.tempus.util.MusicUtil;
 import com.eddyizm.tempus.util.Preferences;
 import com.eddyizm.tempus.util.StarredSync;
@@ -71,6 +74,7 @@ import com.eddyizm.tempus.viewmodel.MainViewModel;
 import com.eddyizm.tempus.viewmodel.PlaybackViewModel;
 import com.google.android.material.snackbar.Snackbar;
 import com.google.common.util.concurrent.ListenableFuture;
+import retrofit2.Call;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -100,6 +104,9 @@ public class HomeTabMusicFragment extends Fragment implements ClickCallback {
     private AlbumHorizontalAdapter newReleasesAlbumAdapter;
     private YearAdapter yearAdapter;
     private PlaylistHorizontalAdapter playlistHorizontalAdapter;
+    @Nullable
+    private Call<ApiResponse> favoriteSongsCall;
+    private long favoriteSongsRequestId = 0L;
     private ShareHorizontalAdapter shareHorizontalAdapter;
 
     private ListenableFuture<MediaBrowser> mediaBrowserListenableFuture;
@@ -179,6 +186,7 @@ public class HomeTabMusicFragment extends Fragment implements ClickCallback {
 
     @Override
     public void onStop() {
+        cancelFavoriteSongsRequest();
         releaseMediaBrowser();
         super.onStop();
     }
@@ -999,12 +1007,16 @@ public class HomeTabMusicFragment extends Fragment implements ClickCallback {
             if (playlists == null) {
                 if (bind != null) bind.pinnedPlaylistsSector.setVisibility(View.GONE);
             } else {
+                Playlist favoriteSongsEntry = FavoriteSongsPlaylistHelper.createVirtualPlaylist(
+                        getString(R.string.home_favorite_songs_playlist_title));
+                List<Playlist> displayPlaylists = FavoriteSongsPlaylistHelper.prependFavoriteSongs(
+                        playlists, favoriteSongsEntry);
                 if (bind != null)
-                    bind.pinnedPlaylistsSector.setVisibility(!playlists.isEmpty() ? View.VISIBLE : View.GONE);
+                    bind.pinnedPlaylistsSector.setVisibility(View.VISIBLE);
                 if (bind != null)
-                    bind.pinnedPlaylistsRecyclerView.setLayoutManager(new GridLayoutManager(requireContext(), UIUtil.getSpanCount(playlists.size(), 5), GridLayoutManager.HORIZONTAL, false));
+                    bind.pinnedPlaylistsRecyclerView.setLayoutManager(new GridLayoutManager(requireContext(), UIUtil.getSpanCount(displayPlaylists.size(), 5), GridLayoutManager.HORIZONTAL, false));
 
-                playlistHorizontalAdapter.setItems(playlists);
+                playlistHorizontalAdapter.setItems(displayPlaylists);
             }
         });
 
@@ -1367,12 +1379,56 @@ public class HomeTabMusicFragment extends Fragment implements ClickCallback {
 
     @Override
     public void onPlaylistClick(Bundle bundle) {
+        Playlist playlist = bundle.getParcelable(Constants.PLAYLIST_OBJECT);
+        if (FavoriteSongsPlaylistHelper.isFavoriteSongsPlaylist(playlist)) {
+            startFavoriteSongsShuffle();
+            return;
+        }
         Navigation.findNavController(requireView()).navigate(R.id.playlistPageFragment, bundle);
     }
 
     @Override
     public void onPlaylistLongClick(Bundle bundle) {
+        Playlist playlist = bundle.getParcelable(Constants.PLAYLIST_OBJECT);
+        if (FavoriteSongsPlaylistHelper.isFavoriteSongsPlaylist(playlist)) {
+            return;
+        }
         Navigation.findNavController(requireView()).navigate(R.id.playlistRowBottomSheetDialog, bundle);
+    }
+
+    private void startFavoriteSongsShuffle() {
+        if (favoriteSongsCall != null || mediaBrowserListenableFuture == null) {
+            return;
+        }
+        final long requestId = ++favoriteSongsRequestId;
+        favoriteSongsCall = FavoriteSongsPlaylistHelper.fetchAllFavoriteSongs(result -> {
+            if (requestId != favoriteSongsRequestId) {
+                return;
+            }
+            favoriteSongsCall = null;
+            if (!isAdded() || getView() == null || !getViewLifecycleOwner().getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+                return;
+            }
+            if (result.status == FavoriteSongsPlaylistHelper.FetchStatus.SUCCESS) {
+                List<Child> shuffled = FavoriteSongsPlaylistHelper.buildShuffledQueue(result.songs);
+                if (!shuffled.isEmpty() && mediaBrowserListenableFuture != null) {
+                    MediaManager.startQueue(mediaBrowserListenableFuture, shuffled, 0);
+                    activity.setBottomSheetInPeek(true);
+                }
+            } else if (result.status == FavoriteSongsPlaylistHelper.FetchStatus.EMPTY) {
+                Toast.makeText(requireContext(), R.string.home_favorite_songs_empty, Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(requireContext(), R.string.home_favorite_songs_load_failed, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void cancelFavoriteSongsRequest() {
+        favoriteSongsRequestId++;
+        if (favoriteSongsCall != null) {
+            favoriteSongsCall.cancel();
+            favoriteSongsCall = null;
+        }
     }
 
 
