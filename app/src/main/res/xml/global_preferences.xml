@@ -260,6 +260,12 @@
             android:summary="@string/settings_fallback_to_random_tracks_summary"
             android:key="fallback_to_random_tracks" />
 
+        <SwitchPreference
+            android:title="@string/settings_auto_play_on_start_title"
+            android:defaultValue="false"
+            android:summary="@string/settings_auto_play_on_start_summary"
+            android:key="auto_play_on_start" />
+
         <ListPreference
             app:defaultValue="[heartID]"
             app:dialogTitle="@string/settings_custom_command_first_button"

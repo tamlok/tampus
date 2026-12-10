@@ -49,6 +49,7 @@ import com.eddyizm.tempus.helper.ThemeHelper;
 import com.eddyizm.tempus.navigation.NavigationController;
 import com.eddyizm.tempus.navigation.NavigationHelper;
 import com.eddyizm.tempus.service.MediaManager;
+import com.eddyizm.tempus.service.AutoPlayOnStartController;
 import com.eddyizm.tempus.subsonic.models.SubsonicResponse;
 import com.eddyizm.tempus.ui.activity.base.BaseActivity;
 import com.eddyizm.tempus.navigation.BottomSheetController;
@@ -105,6 +106,7 @@ public class MainActivity extends BaseActivity {
     ConnectivityStatusBroadcastReceiver connectivityStatusBroadcastReceiver;
     private Intent pendingDownloadPlaybackIntent;
     private boolean pendingOpenNowPlaying = false;
+    private final AutoPlayOnStartController autoPlayOnStartController = new AutoPlayOnStartController();
 
     public ActivityMainBinding getBinding() {
         return bind;
@@ -172,6 +174,9 @@ public class MainActivity extends BaseActivity {
         AlbumArtistBackfill.backfillIfNeeded();
 
         maybeSchedulePlaybackIntent(getIntent());
+        if (savedInstanceState == null && isUserAuthenticated() && pendingDownloadPlaybackIntent == null) {
+            autoPlayOnStartController.arm();
+        }
         setupLoginActivity();
     }
 
@@ -194,6 +199,7 @@ public class MainActivity extends BaseActivity {
 
     @Override
     protected void onStop() {
+        autoPlayOnStartController.cancel();
         outstandingProbe = null;
         super.onStop();
     }
@@ -484,6 +490,10 @@ public class MainActivity extends BaseActivity {
                         && bottomSheetBehavior.getState() == BottomSheetBehavior.STATE_HIDDEN) {
                     setBottomSheetInPeek(true);
                 }
+                autoPlayOnStartController.onBrowserConnected(
+                        getMediaBrowserListenableFuture().get(),
+                        () -> mainViewModel.isQueueLoaded()
+                );
             } catch (ExecutionException | InterruptedException e) {
                 e.printStackTrace();
             }
@@ -739,6 +749,7 @@ public class MainActivity extends BaseActivity {
         if (Constants.ACTION_PLAY_EXTERNAL_DOWNLOAD.equals(intent.getAction())
                 || intent.hasExtra(Constants.EXTRA_DOWNLOAD_URI)) {
             pendingDownloadPlaybackIntent = new Intent(intent);
+            autoPlayOnStartController.cancel();
         }
         handleAssetLinkIntent(intent);
     }
