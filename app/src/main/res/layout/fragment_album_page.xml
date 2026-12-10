@@ -58,23 +58,6 @@
                     app:layout_constraintStart_toStartOf="@+id/album_cover_image_view"
                     app:layout_constraintTop_toBottomOf="@+id/album_cover_image_view" />
 
-                <FrameLayout
-                    android:id="@+id/album_other_info_button"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:foreground="?android:attr/selectableItemBackgroundBorderless"
-                    app:layout_constraintBottom_toBottomOf="@+id/album_name_label"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintStart_toEndOf="@+id/album_name_label"
-                    app:layout_constraintTop_toTopOf="@+id/album_name_label">
-
-                    <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:background="@drawable/ic_arrow_down" />
-                </FrameLayout>
-
                 <TextView
                     android:id="@+id/album_artist_label"
                     style="@style/LabelMedium"
@@ -107,14 +90,12 @@
                     android:id="@+id/album_detail_view"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:animateLayoutChanges="true"
                     android:paddingTop="12dp"
                     android:paddingBottom="8dp"
-                    android:visibility="gone"
+                    android:visibility="visible"
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toBottomOf="@+id/album_release_year_label"
-                    tools:visibility="visible">
+                    app:layout_constraintTop_toBottomOf="@+id/album_release_year_label">
 
                     <TextView
                         android:id="@+id/album_genres_textview"

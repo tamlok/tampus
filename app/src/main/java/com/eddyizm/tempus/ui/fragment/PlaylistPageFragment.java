@@ -2,8 +2,8 @@ package com.eddyizm.tempus.ui.fragment;
 
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.res.Configuration;
 import android.os.Bundle;
-import android.provider.MediaStore;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.Menu;
@@ -330,8 +330,48 @@ public class PlaylistPageFragment extends Fragment implements ClickCallback {
         });
 
         Objects.requireNonNull(bind.animToolbar.getOverflowIcon()).setTint(requireContext().getResources().getColor(R.color.titleTextColor, null));
+
+        if (getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            setupLandscapeArtworkAutoHide();
+        }
     }
 
+    private void setupLandscapeArtworkAutoHide() {
+        View coverContainer = bind.playlistCoverContainer;
+        if (coverContainer == null) return;
+        int minArtworkPx = Math.round(48 * getResources().getDisplayMetrics().density);
+        bind.playlistInfoSector.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (bind == null) return;
+            int sectorHeight = bottom - top;
+            if (sectorHeight <= 0) return;
+            int otherHeight = 0;
+            for (int i = 0; i < bind.playlistInfoSector.getChildCount(); i++) {
+                View child = bind.playlistInfoSector.getChildAt(i);
+                if (child == coverContainer) {
+                    if (child.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) child.getLayoutParams();
+                        otherHeight += lp.topMargin + lp.bottomMargin;
+                    }
+                    continue;
+                }
+                if (child.getVisibility() == View.GONE) continue;
+                otherHeight += child.getHeight();
+                if (child.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                    ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) child.getLayoutParams();
+                    otherHeight += lp.topMargin + lp.bottomMargin;
+                }
+            }
+            int available = sectorHeight - bind.playlistInfoSector.getPaddingTop() - bind.playlistInfoSector.getPaddingBottom() - otherHeight;
+            int targetVisibility = available < minArtworkPx ? View.GONE : View.VISIBLE;
+            if (coverContainer.getVisibility() != targetVisibility) {
+                coverContainer.post(() -> {
+                    if (bind != null && coverContainer.getVisibility() != targetVisibility) {
+                        coverContainer.setVisibility(targetVisibility);
+                    }
+                });
+            }
+        });
+    }
     private void hideKeyboard(View view) {
         InputMethodManager imm = (InputMethodManager) requireActivity().getSystemService(Context.INPUT_METHOD_SERVICE);
         imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
@@ -444,18 +484,6 @@ public class PlaylistPageFragment extends Fragment implements ClickCallback {
                     bind.songRecyclerView.getPaddingRight(),
                     navBottom+peekHeight);
         });
-
-        // Synchronize scrolling between the list and the header in landscape mode
-        androidx.core.widget.NestedScrollView playlistInfoScrollView = bind.playlistInfoScrollView;
-        if (playlistInfoScrollView != null) {
-            bind.songRecyclerView.addOnScrollListener(new androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
-                @Override
-                public void onScrolled(@NonNull androidx.recyclerview.widget.RecyclerView recyclerView, int dx, int dy) {
-                    super.onScrolled(recyclerView, dx, dy);
-                    playlistInfoScrollView.scrollBy(0, dy);
-                }
-            });
-        }
 
         songHorizontalAdapter = new SongHorizontalAdapter(getViewLifecycleOwner(), this, true, false, null);
         bind.songRecyclerView.setAdapter(songHorizontalAdapter);

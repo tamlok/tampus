@@ -19,8 +19,7 @@
         android:layout_height="match_parent"
         android:orientation="horizontal">
 
-        <androidx.core.widget.NestedScrollView
-            android:id="@+id/album_info_scroll_view"
+        <FrameLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -30,182 +29,196 @@
             <com.google.android.material.appbar.AppBarLayout
                 android:id="@+id/app_bar_layout"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="match_parent"
                 android:background="@android:color/transparent"
                 app:elevation="0dp">
 
                 <androidx.constraintlayout.widget.ConstraintLayout
                     android:id="@+id/album_info_sector"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="match_parent"
                     android:background="?attr/colorSurface"
-                    android:paddingStart="20dp">
+                    android:paddingStart="16dp"
+                    android:paddingEnd="12dp">
 
                     <ImageView
                         android:id="@+id/album_cover_image_view"
                         android:layout_width="0dp"
                         android:layout_height="0dp"
-                        android:layout_marginLeft="64dp"
+                        android:layout_marginStart="8dp"
                         android:layout_marginTop="8dp"
-                        android:layout_marginRight="64dp"
+                        android:layout_marginEnd="8dp"
                         android:layout_marginBottom="8dp"
-                        app:layout_constraintDimensionRatio="H,1:1"
+                        app:layout_constraintBottom_toTopOf="@+id/album_name_label"
+                        app:layout_constraintDimensionRatio="1:1"
                         app:layout_constraintEnd_toEndOf="parent"
                         app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toTopOf="parent" />
+                        app:layout_constraintTop_toTopOf="parent"
+                        app:layout_constraintVertical_weight="1" />
 
                     <TextView
                         android:id="@+id/album_name_label"
-                        style="@style/LabelExtraLarge"
+                        style="@style/LabelLarge"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
+                        app:layout_constraintVertical_chainStyle="packed"
                         android:ellipsize="end"
                         android:maxLines="2"
-                        android:paddingTop="8dp"
+                        android:paddingTop="4dp"
                         android:singleLine="false"
                         android:text="@string/label_placeholder"
                         android:textAlignment="center"
-                        app:layout_constraintEnd_toEndOf="@+id/album_cover_image_view"
-                        app:layout_constraintStart_toStartOf="@+id/album_cover_image_view"
+                        app:layout_constraintBottom_toTopOf="@+id/album_primary_info_row"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
                         app:layout_constraintTop_toBottomOf="@+id/album_cover_image_view" />
 
-                    <FrameLayout
-                        android:id="@+id/album_other_info_button"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:foreground="?android:attr/selectableItemBackgroundBorderless"
-                        app:layout_constraintBottom_toBottomOf="@+id/album_name_label"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintStart_toEndOf="@+id/album_name_label"
-                        app:layout_constraintTop_toTopOf="@+id/album_name_label">
-
-                        <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:background="@drawable/ic_arrow_down" />
-                    </FrameLayout>
-
-                    <TextView
-                        android:id="@+id/album_artist_label"
-                        style="@style/LabelMedium"
+                    <LinearLayout
+                        android:id="@+id/album_primary_info_row"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="18dp"
-                        android:layout_marginEnd="18dp"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:text="@string/label_placeholder"
-                        android:textAlignment="center"
+                        android:layout_marginTop="2dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        app:layout_constraintBottom_toTopOf="@+id/album_detail_view"
                         app:layout_constraintEnd_toEndOf="parent"
                         app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@+id/album_name_label" />
+                        app:layout_constraintTop_toBottomOf="@+id/album_name_label">
 
-                    <TextView
-                        android:id="@+id/album_release_year_label"
-                        style="@style/LabelSmall"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="18dp"
-                        android:layout_marginEnd="18dp"
-                        android:text="@string/label_placeholder"
-                        android:textAlignment="center"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@+id/album_artist_label" />
+                        <TextView
+                            android:id="@+id/album_artist_label"
+                            style="@style/LabelMedium"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="4dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="@string/label_placeholder"
+                            android:textAlignment="center" />
+
+                        <TextView
+                            android:id="@+id/album_release_year_label"
+                            style="@style/LabelSmall"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="@string/label_placeholder"
+                            android:textAlignment="center" />
+                    </LinearLayout>
 
                     <androidx.constraintlayout.widget.ConstraintLayout
                         android:id="@+id/album_detail_view"
-                        android:layout_width="match_parent"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:animateLayoutChanges="true"
-                        android:paddingTop="12dp"
-                        android:paddingBottom="8dp"
-                        android:visibility="gone"
+                        android:paddingTop="4dp"
+                        android:paddingBottom="4dp"
+                        android:visibility="visible"
+                        app:layout_constraintBottom_toTopOf="@+id/upper_button_divider"
                         app:layout_constraintEnd_toEndOf="parent"
                         app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@+id/album_release_year_label"
-                        tools:visibility="visible">
+                        app:layout_constraintTop_toBottomOf="@+id/album_primary_info_row">
 
-                        <TextView
-                            android:id="@+id/album_genres_textview"
-                            style="@style/LabelSmall"
+                        <LinearLayout
+                            android:id="@+id/album_detail_row_1"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="18dp"
-                            android:layout_marginEnd="18dp"
-                            android:text="@string/label_placeholder"
-                            android:textAlignment="center"
-                            android:visibility="gone"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
                             app:layout_constraintEnd_toEndOf="parent"
                             app:layout_constraintStart_toStartOf="parent"
-                            app:layout_constraintTop_toTopOf="parent"
-                            tools:visibility="visible" />
+                            app:layout_constraintTop_toTopOf="parent">
 
-                        <TextView
-                            android:id="@+id/album_song_count_duration_textview"
-                            style="@style/LabelSmall"
+                            <TextView
+                                android:id="@+id/album_genres_textview"
+                                style="@style/LabelSmall"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="4dp"
+                                android:layout_weight="1"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="@string/label_placeholder"
+                                android:textAlignment="center"
+                                android:visibility="gone"
+                                tools:visibility="visible" />
+
+                            <TextView
+                                android:id="@+id/album_song_count_duration_textview"
+                                style="@style/LabelSmall"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="4dp"
+                                android:layout_weight="1"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:text="@string/label_placeholder"
+                                android:textAlignment="center" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/album_detail_row_2"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="18dp"
-                            android:layout_marginEnd="18dp"
-                            android:paddingVertical="2dp"
-                            android:text="@string/label_placeholder"
-                            android:textAlignment="center"
+                            android:layout_marginTop="2dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
                             app:layout_constraintEnd_toEndOf="parent"
                             app:layout_constraintStart_toStartOf="parent"
-                            app:layout_constraintTop_toBottomOf="@+id/album_genres_textview" />
+                            app:layout_constraintTop_toBottomOf="@+id/album_detail_row_1">
 
-                        <TextView
-                            android:id="@+id/album_notes_textview"
-                            style="@style/LabelSmall"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="18dp"
-                            android:layout_marginEnd="18dp"
-                            android:justificationMode="inter_word"
-                            android:text="@string/label_placeholder"
-                            android:textAlignment="center"
-                            app:layout_constraintEnd_toEndOf="parent"
-                            app:layout_constraintStart_toStartOf="parent"
-                            app:layout_constraintTop_toBottomOf="@+id/album_song_count_duration_textview" />
+                            <TextView
+                                android:id="@+id/album_release_years_textview"
+                                style="@style/LabelSmall"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="4dp"
+                                android:layout_weight="1"
+                                android:ellipsize="end"
+                                android:maxLines="2"
+                                android:text="@string/label_placeholder"
+                                android:textAlignment="center"
+                                android:visibility="gone"
+                                tools:visibility="visible" />
 
-                        <TextView
-                            android:id="@+id/album_release_years_textview"
-                            style="@style/LabelSmall"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="18dp"
-                            android:layout_marginEnd="18dp"
-                            android:paddingVertical="4dp"
-                            android:text="@string/label_placeholder"
-                            android:textAlignment="center"
-                            android:visibility="gone"
-                            app:layout_constraintEnd_toEndOf="parent"
-                            app:layout_constraintStart_toStartOf="parent"
-                            app:layout_constraintTop_toBottomOf="@+id/album_notes_textview" />
+                            <TextView
+                                android:id="@+id/album_notes_textview"
+                                style="@style/LabelSmall"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="4dp"
+                                android:layout_weight="1"
+                                android:ellipsize="end"
+                                android:maxLines="2"
+                                android:text="@string/label_placeholder"
+                                android:textAlignment="center"
+                                android:visibility="gone" />
+                        </LinearLayout>
 
                     </androidx.constraintlayout.widget.ConstraintLayout>
 
                     <View
                         android:id="@+id/upper_button_divider"
                         style="@style/Divider"
-                        android:layout_marginStart="18dp"
+                        android:layout_width="0dp"
                         android:layout_marginTop="4dp"
-                        android:layout_marginEnd="18dp"
+                        app:layout_constraintBottom_toTopOf="@+id/album_action_row"
                         app:layout_constraintEnd_toEndOf="parent"
                         app:layout_constraintStart_toStartOf="parent"
                         app:layout_constraintTop_toBottomOf="@+id/album_detail_view" />
 
                     <LinearLayout
-                        android:layout_width="match_parent"
+                        android:id="@+id/album_action_row"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingStart="12dp"
                         android:paddingTop="4dp"
-                        android:paddingEnd="12dp"
                         android:paddingBottom="4dp"
+                        app:layout_constraintBottom_toTopOf="@+id/album_bio_label"
                         app:layout_constraintEnd_toEndOf="parent"
                         app:layout_constraintStart_toStartOf="parent"
                         app:layout_constraintTop_toBottomOf="@+id/upper_button_divider">
@@ -222,36 +235,36 @@
                                 android:id="@+id/album_page_play_button"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="4dp"
+                                android:layout_marginStart="2dp"
                                 android:layout_marginEnd="4dp"
                                 android:layout_weight="1"
-                                android:padding="10dp"
+                                android:padding="8dp"
                                 android:text="@string/album_page_play_button"
                                 android:textAllCaps="false"
                                 app:icon="@drawable/ic_play"
                                 app:iconGravity="textStart"
-                                app:iconPadding="18dp" />
+                                app:iconPadding="8dp" />
 
                             <Button
                                 android:id="@+id/album_page_shuffle_button"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="4dp"
-                                android:layout_marginEnd="4dp"
+                                android:layout_marginEnd="2dp"
                                 android:layout_weight="1"
-                                android:padding="10dp"
+                                android:padding="8dp"
                                 android:text="@string/album_page_shuffle_button"
                                 android:textAllCaps="false"
                                 app:icon="@drawable/ic_shuffle"
                                 app:iconGravity="textStart"
-                                app:iconPadding="18dp" />
+                                app:iconPadding="8dp" />
                         </LinearLayout>
 
                         <ToggleButton
                             android:id="@+id/button_favorite"
                             android:layout_width="34dp"
                             android:layout_height="34dp"
-                            android:layout_marginStart="12dp"
+                            android:layout_marginStart="8dp"
                             android:layout_marginEnd="0dp"
                             android:background="@drawable/button_favorite_selector"
                             android:checked="false"
@@ -268,29 +281,27 @@
                         style="@style/LabelSmall"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="18dp"
-                        android:layout_marginEnd="18dp"
                         android:text="@string/label_placeholder"
                         android:textAlignment="center"
                         android:visibility="gone"
+                        app:layout_constraintBottom_toTopOf="@+id/bottom_button_divider"
                         app:layout_constraintEnd_toEndOf="parent"
                         app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@id/album_page_button_layout"
-                        tools:ignore="NotSibling" />
+                        app:layout_constraintTop_toBottomOf="@+id/album_action_row" />
 
                     <View
                         android:id="@+id/bottom_button_divider"
                         style="@style/Divider"
-                        android:layout_marginStart="18dp"
-                        android:layout_marginEnd="18dp"
-                        android:layout_marginBottom="18dp"
+                        android:layout_width="0dp"
+                        android:layout_marginBottom="4dp"
+                        app:layout_constraintBottom_toBottomOf="parent"
                         app:layout_constraintEnd_toEndOf="parent"
                         app:layout_constraintStart_toStartOf="parent"
                         app:layout_constraintTop_toBottomOf="@+id/album_bio_label" />
                 </androidx.constraintlayout.widget.ConstraintLayout>
 
             </com.google.android.material.appbar.AppBarLayout>
-        </androidx.core.widget.NestedScrollView>
+        </FrameLayout>
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/song_recycler_view"

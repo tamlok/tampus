@@ -27,6 +27,7 @@ import androidx.media3.session.MediaBrowser;
 import androidx.media3.session.SessionToken;
 import androidx.navigation.Navigation;
 import androidx.recyclerview.widget.LinearLayoutManager;
+import android.content.res.Configuration;
 
 import com.eddyizm.tempus.R;
 import com.eddyizm.tempus.databinding.FragmentAlbumPageBinding;
@@ -303,19 +304,45 @@ public class AlbumPageFragment extends Fragment implements ClickCallback {
 
         Objects.requireNonNull(bind.animToolbar.getOverflowIcon()).setTint(requireContext().getResources().getColor(R.color.titleTextColor, null));
 
-        bind.albumOtherInfoButton.setOnClickListener(v -> {
-            if (bind.albumDetailView.getVisibility() == View.GONE) {
-                bind.albumDetailView.setVisibility(View.VISIBLE);
-                bind.albumNameLabel.setMaxLines(Integer.MAX_VALUE);
-            } else if (bind.albumDetailView.getVisibility() == View.VISIBLE) {
-                bind.albumDetailView.setVisibility(View.GONE);
-                bind.albumNameLabel.setMaxLines(2);
+        bind.albumDetailView.setVisibility(View.VISIBLE);
+        if (getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            setupLandscapeArtworkAutoHide();
+        }
+    }
+
+    private void setupLandscapeArtworkAutoHide() {
+        int minArtworkPx = Math.round(48 * getResources().getDisplayMetrics().density);
+        bind.albumInfoSector.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (bind == null) return;
+            int sectorHeight = bottom - top;
+            if (sectorHeight <= 0) return;
+            int otherHeight = 0;
+            for (int i = 0; i < bind.albumInfoSector.getChildCount(); i++) {
+                View child = bind.albumInfoSector.getChildAt(i);
+                if (child == bind.albumCoverImageView) {
+                    if (child.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                        ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) child.getLayoutParams();
+                        otherHeight += lp.topMargin + lp.bottomMargin;
+                    }
+                    continue;
+                }
+                if (child.getVisibility() == View.GONE) continue;
+                otherHeight += child.getHeight();
+                if (child.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                    ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) child.getLayoutParams();
+                    otherHeight += lp.topMargin + lp.bottomMargin;
+                }
+            }
+            int available = sectorHeight - bind.albumInfoSector.getPaddingTop() - bind.albumInfoSector.getPaddingBottom() - otherHeight;
+            int targetVisibility = available < minArtworkPx ? View.GONE : View.VISIBLE;
+            if (bind.albumCoverImageView.getVisibility() != targetVisibility) {
+                bind.albumCoverImageView.post(() -> {
+                    if (bind != null && bind.albumCoverImageView.getVisibility() != targetVisibility) {
+                        bind.albumCoverImageView.setVisibility(targetVisibility);
+                    }
+                });
             }
         });
-
-        if(Preferences.showAlbumDetail()){
-            bind.albumDetailView.setVisibility(View.VISIBLE);
-        }
     }
 
     private void initAlbumInfoTextButton() {
@@ -406,18 +433,6 @@ public class AlbumPageFragment extends Fragment implements ClickCallback {
                     bind.songRecyclerView.getPaddingRight(),
                     navBottom+peekHeight);
         });
-
-        // Synchronize scrolling if info scroll view exists (landscape)
-        if (bind.getRoot().findViewById(R.id.album_info_scroll_view) != null) {
-            androidx.core.widget.NestedScrollView albumInfoScrollView = bind.getRoot().findViewById(R.id.album_info_scroll_view);
-            bind.songRecyclerView.addOnScrollListener(new androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
-                @Override
-                public void onScrolled(@NonNull androidx.recyclerview.widget.RecyclerView recyclerView, int dx, int dy) {
-                    super.onScrolled(recyclerView, dx, dy);
-                    albumInfoScrollView.scrollBy(0, dy);
-                }
-            });
-        }
 
         albumPageViewModel.getAlbum().observe(getViewLifecycleOwner(), album -> {
             if (bind != null && album != null) {
