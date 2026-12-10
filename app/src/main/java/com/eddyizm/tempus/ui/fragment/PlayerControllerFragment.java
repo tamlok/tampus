@@ -66,6 +66,8 @@ import com.eddyizm.tempus.util.Constants;
 import com.eddyizm.tempus.upnp.UpnpPlayer;
 import com.eddyizm.tempus.util.MusicUtil;
 import com.eddyizm.tempus.util.Preferences;
+import com.eddyizm.tempus.ui.player.PlayerLyricsDisplayMode;
+import com.eddyizm.tempus.ui.player.PlayerLyricsModeController;
 import com.eddyizm.tempus.viewmodel.PlayerBottomSheetViewModel;
 import com.eddyizm.tempus.viewmodel.RatingViewModel;
 import com.eddyizm.tempus.util.FavoriteRegistry;
@@ -113,6 +115,7 @@ public class PlayerControllerFragment extends Fragment {
     private Chip playerSongLinkChip;
     private Chip playerAlbumLinkChip;
     private Chip playerArtistLinkChip;
+    private PlayerLyricsModeController lyricsModeController;
 
     private MainActivity activity;
     private PlayerBottomSheetViewModel playerBottomSheetViewModel;
@@ -168,6 +171,10 @@ public class PlayerControllerFragment extends Fragment {
     public void onDestroyView() {
         super.onDestroyView();
         com.eddyizm.tempus.App.getInstance().getPreferences().unregisterOnSharedPreferenceChangeListener(lanSwitchListener);
+        if (lyricsModeController != null) {
+            lyricsModeController.detach();
+            lyricsModeController = null;
+        }
         if (bind != null) bind.nowPlayingMediaControllerView.setPlayer(null);
         if (remotePlayer != null) remotePlayer.release();
         remotePlayer = null;
@@ -290,14 +297,7 @@ public class PlayerControllerFragment extends Fragment {
                 playerBottomSheetFragment.goToQueuePage();
             }
         });
-        playerOpenLyricsButton.setOnClickListener(view -> {
-            int currentItem = playerMediaCoverViewPager.getCurrentItem();
-            if (currentItem == 0) {
-                playerMediaCoverViewPager.setCurrentItem(1, true);
-            } else if (currentItem == 1) {
-                playerMediaCoverViewPager.setCurrentItem(0, true);
-            }
-        });
+        // Lyrics toggle click is managed by PlayerLyricsModeController in initCoverLyricsSlideView().
     }
 
     private void initializeBrowser() {
@@ -841,38 +841,20 @@ public class PlayerControllerFragment extends Fragment {
             playerMediaCoverViewPager.getChildAt(0).setNestedScrollingEnabled(false);
         }
 
-        playerMediaCoverViewPager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
-            @Override
-            public void onPageSelected(int position) {
-                super.onPageSelected(position);
-
-                if (getParentFragment() instanceof PlayerBottomSheetFragment) {
-                    ((PlayerBottomSheetFragment) getParentFragment()).updateBottomSheetDraggableState();
-                } else if (position == 0) {
-                    activity.setBottomSheetDraggableState(true);
-                } else if (position == 1) {
-                    activity.setBottomSheetDraggableState(false);
-                }
-                if (position == 0) {
-                    playerMediaCoverViewPager.setUserInputEnabled(false);
-                    updateLyricsButtonTint(false);
-                } else if (position == 1) {
-                    playerMediaCoverViewPager.setUserInputEnabled(true);
-                    updateLyricsButtonTint(true);
-                }
-            }
-        });
+        ConstraintLayout controllerRoot = bind.getRoot().findViewById(R.id.now_playing_media_controller_layout);
+        android.widget.FrameLayout inlineLyricsContainer = bind.getRoot().findViewById(R.id.player_inline_lyrics_container);
+        boolean initialExpanded = activity == null || activity.isBottomSheetExpanded();
+        lyricsModeController = new PlayerLyricsModeController(
+                this,
+                controllerRoot,
+                playerMediaCoverViewPager,
+                playerOpenLyricsButton,
+                inlineLyricsContainer,
+                ratingContainer
+        );
+        lyricsModeController.attach(initialExpanded);
     }
 
-    private void updateLyricsButtonTint(boolean isLyricsActive) {
-        if (playerOpenLyricsButton == null)
-            return;
-        int colorAttr = isLyricsActive
-                ? com.google.android.material.R.attr.colorPrimary
-                : com.google.android.material.R.attr.colorOnSurface;
-        int color = com.google.android.material.color.MaterialColors.getColor(playerOpenLyricsButton, colorAttr);
-        ImageViewCompat.setImageTintList(playerOpenLyricsButton, ColorStateList.valueOf(color));
-    }
 
     public void updateQueueButtonTint(boolean isQueueActive) {
         if (playerOpenQueueButton == null)
@@ -1013,14 +995,31 @@ public class PlayerControllerFragment extends Fragment {
     }
 
     public void goToControllerPage() {
-        playerMediaCoverViewPager.setCurrentItem(0, false);
+        if (lyricsModeController != null) {
+            lyricsModeController.selectExplicitMode(PlayerLyricsDisplayMode.ARTWORK, false);
+        } else if (playerMediaCoverViewPager != null) {
+            playerMediaCoverViewPager.setCurrentItem(0, false);
+        }
     }
 
     public void goToLyricsPage() {
-        playerMediaCoverViewPager.setCurrentItem(1, true);
+        if (lyricsModeController != null) {
+            lyricsModeController.selectExplicitMode(PlayerLyricsDisplayMode.LYRICS, true);
+        } else if (playerMediaCoverViewPager != null) {
+            playerMediaCoverViewPager.setCurrentItem(1, true);
+        }
+    }
+
+    public void onBottomSheetExpandedChanged(boolean expanded) {
+        if (lyricsModeController != null) {
+            lyricsModeController.onBottomSheetExpandedChanged(expanded);
+        }
     }
 
     public boolean isLyricsPage() {
+        if (lyricsModeController != null) {
+            return lyricsModeController.isLyricsVisible();
+        }
         return playerMediaCoverViewPager != null && playerMediaCoverViewPager.getCurrentItem() == 1;
     }
 
@@ -1111,6 +1110,9 @@ public class PlayerControllerFragment extends Fragment {
     public void onResume() {
         super.onResume();
         bindMediaService();
+        if (lyricsModeController != null) {
+            lyricsModeController.onResume();
+        }
     }
 
     private void updateRemoteToggleVisibility() {

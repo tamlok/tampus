@@ -14,12 +14,13 @@ import android.text.style.ForegroundColorSpan;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowManager;
+import android.view.ViewGroup.LayoutParams;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.OptIn;
+import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.media3.common.util.UnstableApi;
@@ -32,7 +33,6 @@ import com.eddyizm.tempus.service.MediaService;
 import com.eddyizm.tempus.subsonic.models.Line;
 import com.eddyizm.tempus.subsonic.models.LyricsList;
 import com.eddyizm.tempus.util.MusicUtil;
-import com.eddyizm.tempus.util.Preferences;
 import com.eddyizm.tempus.viewmodel.PlayerBottomSheetViewModel;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.android.material.button.MaterialButton;
@@ -44,6 +44,15 @@ import java.util.List;
 @OptIn(markerClass = UnstableApi.class)
 public class PlayerLyricsFragment extends Fragment {
     private static final String TAG = "PlayerLyricsFragment";
+    private static final String ARG_INLINE_ABOVE_CONTROLS = "inline_above_controls";
+
+    public static PlayerLyricsFragment newInlineInstance() {
+        PlayerLyricsFragment fragment = new PlayerLyricsFragment();
+        Bundle args = new Bundle();
+        args.putBoolean(ARG_INLINE_ABOVE_CONTROLS, true);
+        fragment.setArguments(args);
+        return fragment;
+    }
 
     private InnerFragmentPlayerLyricsBinding bind;
     private PlayerBottomSheetViewModel playerBottomSheetViewModel;
@@ -55,6 +64,8 @@ public class PlayerLyricsFragment extends Fragment {
     private LyricsList currentLyricsList;
     private Integer lastLineIdx;
     private String currentDescription;
+    private boolean isLyricsSyncObserverRegistered = false;
+    private boolean isActive = false;
 
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
@@ -65,6 +76,13 @@ public class PlayerLyricsFragment extends Fragment {
 
         initOverlay();
 
+        if (getArguments() != null && getArguments().getBoolean(ARG_INLINE_ABOVE_CONTROLS, false)) {
+            LayoutParams params = bind.nowPlayingSongLyricsSrollView.getLayoutParams();
+            if (params instanceof ConstraintLayout.LayoutParams) {
+                ((ConstraintLayout.LayoutParams) params).dimensionRatio = null;
+                bind.nowPlayingSongLyricsSrollView.setLayoutParams(params);
+            }
+        }
         return view;
     }
 
@@ -86,17 +104,21 @@ public class PlayerLyricsFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        isActive = true;
+        if (bind != null) {
+            bind.getRoot().setKeepScreenOn(true);
+        }
         bindMediaController();
-        requireActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     @Override
     public void onPause() {
         super.onPause();
-        releaseHandler();
-        if (!Preferences.isDisplayAlwaysOn()) {
-            requireActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        isActive = false;
+        if (bind != null) {
+            bind.getRoot().setKeepScreenOn(false);
         }
+        releaseHandler();
     }
 
     @Override
@@ -108,6 +130,8 @@ public class PlayerLyricsFragment extends Fragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        releaseHandler();
+        isLyricsSyncObserverRegistered = false;
         bind = null;
         currentLyrics = null;
         currentLyricsList = null;
@@ -148,10 +172,16 @@ public class PlayerLyricsFragment extends Fragment {
     }
 
     private void bindMediaController() {
+        if (mediaBrowserListenableFuture == null) {
+            return;
+        }
         mediaBrowserListenableFuture.addListener(() -> {
             try {
                 mediaBrowser = mediaBrowserListenableFuture.get();
-                defineProgressHandler();
+                if (isActive && bind != null) {
+                    defineProgressHandler();
+                    startSyncHandlerIfEligible(playerBottomSheetViewModel.getLiveLyricsList().getValue());
+                }
             } catch (Exception e) {
                 e.printStackTrace();
             }
@@ -262,30 +292,34 @@ public class PlayerLyricsFragment extends Fragment {
     }
 
     private void defineProgressHandler() {
-        playerBottomSheetViewModel.getLiveLyricsList().observe(getViewLifecycleOwner(), lyricsList -> {
-            if (!hasStructuredLyrics(lyricsList)) {
-                releaseHandler();
-                return;
+        if (isLyricsSyncObserverRegistered || getView() == null) {
+            return;
+        }
+        isLyricsSyncObserverRegistered = true;
+        playerBottomSheetViewModel.getLiveLyricsList().observe(getViewLifecycleOwner(), this::startSyncHandlerIfEligible);
+    }
+
+    private void startSyncHandlerIfEligible(LyricsList lyricsList) {
+        releaseHandler();
+        if (!isActive || bind == null) {
+            return;
+        }
+        if (!hasStructuredLyrics(lyricsList)) {
+            return;
+        }
+        if (!lyricsList.getStructuredLyrics().get(0).getSynced()) {
+            return;
+        }
+
+        syncLyricsHandler = new Handler();
+        syncLyricsRunnable = () -> {
+            if (syncLyricsHandler != null && isActive && bind != null) {
+                displaySyncedLyrics();
+                syncLyricsHandler.postDelayed(syncLyricsRunnable, 250);
             }
+        };
 
-            if (!lyricsList.getStructuredLyrics().get(0).getSynced()) {
-                releaseHandler();
-                return;
-            }
-
-            syncLyricsHandler = new Handler();
-            syncLyricsRunnable = () -> {
-                if (syncLyricsHandler != null) {
-                    if (bind != null) {
-                        displaySyncedLyrics();
-                    }
-
-                    syncLyricsHandler.postDelayed(syncLyricsRunnable, 250);
-                }
-            };
-
-            syncLyricsHandler.postDelayed(syncLyricsRunnable, 250);
-        });
+        syncLyricsHandler.postDelayed(syncLyricsRunnable, 250);
     }
 
     private void displaySyncedLyrics() {

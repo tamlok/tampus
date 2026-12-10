@@ -387,6 +387,8 @@ public class MainActivity extends BaseActivity {
                             if (!isLandscape) {
                                 animateBottomNavigation(1.0f, navigationHeight);
                             }
+                            if (playerBottomSheetFragment != null)
+                                playerBottomSheetFragment.onBottomSheetExpandedChanged(true);
                             break;
                         case BottomSheetBehavior.STATE_SETTLING:
                         case BottomSheetBehavior.STATE_DRAGGING:

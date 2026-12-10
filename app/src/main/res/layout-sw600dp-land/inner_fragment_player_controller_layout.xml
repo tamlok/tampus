@@ -135,6 +135,19 @@
             android:text=""/>
     </LinearLayout>
 
+    <FrameLayout
+        android:id="@+id/player_inline_lyrics_container"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="8dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@+id/player_media_title_label"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toEndOf="@+id/vertical_guideline"
+        app:layout_constraintTop_toBottomOf="@+id/rating_container" />
+
     <TextView
         android:id="@+id/player_media_title_label"
         style="@style/HeadlineLarge"

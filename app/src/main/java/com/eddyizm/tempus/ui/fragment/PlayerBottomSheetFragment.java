@@ -438,7 +438,16 @@ public class PlayerBottomSheetFragment extends Fragment {
         if (playerQueueBridge != null && playerQueueBridge.isQueueOpen()) {
             playerQueueBridge.closeQueue();
         }
-        goToControllerPage();
+        onBottomSheetExpandedChanged(false);
+    }
+
+    public void onBottomSheetExpandedChanged(boolean expanded) {
+        if (getContext() == null || !isAdded() || getView() == null) return;
+        PlayerControllerFragment playerControllerFragment = (PlayerControllerFragment) getChildFragmentManager()
+                .findFragmentByTag("PlayerControllerFragment");
+        if (playerControllerFragment != null) {
+            playerControllerFragment.onBottomSheetExpandedChanged(expanded);
+        }
     }
 
     public void goToControllerPage() {
