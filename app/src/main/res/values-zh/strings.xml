@@ -562,4 +562,24 @@
     <string name="la_perms_access_local_network_description">访问与当前设备位于同一局域网中的其他设备所必需。</string>
     <string name="la_perms_nearby_devices_title">附近设备</string>
     <string name="la_perms_nearby_devices_description">通过 UPnP 和 Chromecast 发现其他设备所必需。</string>
+    <string name="home_title_server_radio_station">服务器电台</string>
+    <string name="server_radio_something_new_title">听点新鲜的</string>
+    <string name="server_radio_something_new_subtitle">一首你从未听过的歌曲</string>
+    <string name="server_radio_library_title">曲库电台</string>
+    <string name="server_radio_library_subtitle">从整个曲库随机播放歌曲</string>
+    <string name="server_radio_random_album_title">随机专辑电台</string>
+    <string name="server_radio_random_album_subtitle">从随机专辑开始播放</string>
+    <string name="server_radio_genre_title">%1$s 电台</string>
+    <string name="server_radio_genre_subtitle">随机的 %1$s 电台</string>
+    <string name="server_radio_decade_title">%1$s 电台</string>
+    <string name="server_radio_decade_subtitle">来自 %1$s 的随机歌曲</string>
+    <string name="server_radio_something_new_empty">找不到你未听过的歌曲。</string>
+    <string name="server_radio_no_tracks">此电台没有可用的歌曲。</string>
+    <string name="server_radio_failed">无法启动电台。</string>
+    <string name="home_favorite_songs_playlist_title">收藏的歌曲</string>
+    <string name="home_favorite_songs_playlist_subtitle">随机播放所有收藏的歌曲</string>
+    <string name="home_favorite_songs_empty">未找到收藏的歌曲</string>
+    <string name="home_favorite_songs_load_failed">无法加载收藏的歌曲</string>
+    <string name="settings_auto_play_on_start_summary">应用启动时自动恢复播放已保存的队列</string>
+    <string name="settings_auto_play_on_start_title">启动时自动播放</string>
 </resources>
