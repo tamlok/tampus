@@ -54,7 +54,7 @@
     <string name="album_page_release_dates_label">Utgivet %1$s, ursprungligen %2$s</string>
     <string name="album_page_shuffle_button">Blanda</string>
     <string name="album_page_tracks_count_and_duration">%1$d låtar  •  %2$d minuter</string>
-    <string name="app_name">Tempus</string>
+    <string name="app_name">tampus</string>
     <string name="artist_adapter_radio_station_starting">Söker…</string>
     <string name="artist_bottom_sheet_instant_mix">Direktmix</string>
     <string name="artist_bottom_sheet_shuffle">Blanda</string>
@@ -424,7 +424,7 @@
     <string name="server_unreachable_dialog_positive_button">Fortsätt ändå</string>
     <string name="server_unreachable_dialog_summary">Servern är inte tillgänglig. Om du fortsätter visas inte den här dialogrutan igen under den närmaste timmen.</string>
     <string name="server_unreachable_dialog_title">Servern kan inte nås</string>
-    <string name="settings_about_summary">Tempus är en lättviktig musikklient med öppen källkod för Subsonic, utformad och byggd särskilt för Android.</string>
+    <string name="settings_about_summary">tampus är en lättviktig musikklient med öppen källkod för Subsonic, utformad och byggd särskilt för Android.</string>
     <string name="settings_about_title">Om</string>
     <string name="settings_always_on_display">Håll skärmen tänd</string>
     <string name="settings_allow_playlist_duplicates">Tillåt dubbletter i spellistor</string>
@@ -689,9 +689,9 @@
     <string name="track_info_year">År</string>
     <string name="undraw_page">unDraw</string>
     <string name="undraw_thanks">Ett särskilt tack till unDraw, vars illustrationer har gjort appen vackrare.</string>
-    <string name="widget_label">Tempus-widget</string>
+    <string name="widget_label">tampus-widget</string>
     <string name="widget_not_playing">Spelar inte</string>
-    <string name="widget_placeholder_subtitle">Öppna Tempus</string>
+    <string name="widget_placeholder_subtitle">Öppna tampus</string>
     <string name="widget_time_elapsed_placeholder">0:00</string>
     <string name="widget_time_duration_placeholder">0:00</string>
     <string name="widget_content_desc_album_art">Albumomslag</string>
@@ -753,13 +753,13 @@
         <item>@string/sleep_timer_end_of_track_label</item>
         <item>Anpassad\u2026</item>
     </string-array>
-    <string name="customactivityoncrash_error_activity_error_occurred_explanation">Tempus kraschade.</string>
+    <string name="customactivityoncrash_error_activity_error_occurred_explanation">tampus kraschade.</string>
     <string name="playlist_error_not_found_title">Spellistan hittades inte</string>
     <string name="playlist_error_not_found_message">Den här spellistan hittades inte på servern. Den tas bort från din lokala cache.</string>
     <string name="playlist_error_not_found_toast">Spellistan har tagits bort från cachen</string>
     <string name="player_overflow_menu_add_to_playlist">Lägg till i spellista</string>
     <string name="ca_info_label">Info</string>
-    <string name="ca_info_title">Tempus kraschade</string>
+    <string name="ca_info_title">tampus kraschade</string>
     <string name="ca_info_description">Öppna ett ärende på GitHub och bifoga en kopia av kraschrapporten så att felet kan åtgärdas.</string>
     <string name="ca_info_button_close">Stäng appen</string>
     <string name="ca_info_button_restart">Starta om appen</string>
@@ -780,7 +780,7 @@
     <string name="la_appbar_permission_title">Behörighetsöversikt</string>
     <string name="la_appbar_themes_title">Temaredigerare</string>
     <string name="la_appbar_server_title">Serverredigerare</string>
-    <string name="la_greeting_description">Välkommen till Tempus, en musikklient med öppen källkod för Subsonic, utformad och byggd särskilt för Android.</string>
+    <string name="la_greeting_description">Välkommen till tampus, en musikklient med öppen källkod för Subsonic, utformad och byggd särskilt för Android.</string>
     <string name="la_server_title">Serverinställningar</string>
     <string name="la_server_field_server_empty_error">Obligatoriskt fält</string>
     <string name="la_server_field_server_url_error">Ogiltig adress</string>

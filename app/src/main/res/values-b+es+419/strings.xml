@@ -54,7 +54,7 @@
     <string name="album_page_release_dates_label">Lanzado el %1$s, originalmente %2$s</string>
     <string name="album_page_shuffle_button">Aleatorio</string>
     <string name="album_page_tracks_count_and_duration">%1$d canciones  •  %2$d minutos</string>
-    <string name="app_name">Tempus</string>
+    <string name="app_name">tampus</string>
     <string name="artist_adapter_radio_station_starting">Buscando…</string>
     <string name="artist_bottom_sheet_instant_mix">Mix instantáneo</string>
     <string name="artist_bottom_sheet_shuffle">Reproducir Aleatoriamente</string>
@@ -369,7 +369,7 @@
     <string name="server_unreachable_dialog_positive_button">Continuar de todo modos</string>
     <string name="server_unreachable_dialog_summary">No se pudo conectar con el servidor. Si continuas, este aviso no te saldrá hasta dentro de una hora.</string>
     <string name="server_unreachable_dialog_title">No se pudo conectar con el servidor</string>
-    <string name="settings_about_summary">Tempus es un cliente ligero y de código abierto para Subsonic. Diseñado y construido nativamente para android.</string>
+    <string name="settings_about_summary">tampus es un cliente ligero y de código abierto para Subsonic. Diseñado y construido nativamente para android.</string>
     <string name="settings_about_title">Sobre el proyecto</string>
     <string name="settings_always_on_display">Mantener pantalla encendida</string>
     <string name="settings_allow_playlist_duplicates">Permitir añadir duplicados en listas de producción</string>
@@ -626,9 +626,9 @@
     <string name="undraw_page">unDraw</string>
     <string name="undraw_thanks">Un agradecimiento especial a unDraw, sin sus ilustraciones no podríamos haber hecho esta aplicación más hermosa.</string>
     <string name="undraw_url" translatable="false">https://undraw.co/</string>
-    <string name="widget_label">Widget de Tempus</string>
+    <string name="widget_label">Widget de tampus</string>
     <string name="widget_not_playing">Nada reproduciendo</string>
-    <string name="widget_placeholder_subtitle">Abrir Tempus</string>
+    <string name="widget_placeholder_subtitle">Abrir tampus</string>
     <string name="widget_time_elapsed_placeholder">0:00</string>
     <string name="widget_time_duration_placeholder">0:00</string>
     <string name="widget_content_desc_album_art">Portada del álbum</string>
@@ -698,12 +698,12 @@
         <item>@string/sleep_timer_end_of_track_label</item>
         <item>Personalizado\u2026</item>
     </string-array>
-    <string name="customactivityoncrash_error_activity_error_occurred_explanation">Tempus falló.</string>
+    <string name="customactivityoncrash_error_activity_error_occurred_explanation">tampus falló.</string>
 
     <!-- Crash Activity -->
 
     <string name="ca_info_label">Info</string>
-    <string name="ca_info_title">Tempus falló</string>
+    <string name="ca_info_title">tampus falló</string>
     <string name="ca_info_description">
         Por favor, abre un ticket en GitHub e incluye una copia del log para poder solucionar el fallo.
     </string>

@@ -25,7 +25,7 @@
     <string name="album_page_extra_info_button">Sugestões semelhantes</string>
     <string name="album_page_play_button">Reproduzir</string>
     <string name="album_page_shuffle_button">Aleatório</string>
-    <string name="app_name">Tempus</string>
+    <string name="app_name">tampus</string>
     <string name="artist_adapter_radio_station_starting">Procurando…</string>
     <string name="artist_bottom_sheet_instant_mix">Mixagem instantânea</string>
     <string name="artist_bottom_sheet_shuffle">Aleatório</string>
@@ -218,7 +218,7 @@
     <string name="server_unreachable_dialog_positive_button">Continuar mesmo assim</string>
     <string name="server_unreachable_dialog_summary">O servidor solicitado não está disponível. Se você optar por continuar, essa caixa de diálogo não será exibida pela próxima hora.</string>
     <string name="server_unreachable_dialog_title">Servidor inacessível</string>
-    <string name="settings_about_summary">O Tempus é um cliente de música leve e de código aberto para Subsonic, projetado e desenvolvido nativamente para Android.</string>
+    <string name="settings_about_summary">O tampus é um cliente de música leve e de código aberto para Subsonic, projetado e desenvolvido nativamente para Android.</string>
     <string name="settings_about_title">Sobre</string>
     <string name="settings_always_on_display">Tela sempre ativa</string>
     <string name="settings_audio_transcode_download_format">Formato de transcodificação</string>

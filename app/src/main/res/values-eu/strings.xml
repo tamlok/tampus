@@ -54,7 +54,7 @@
     <string name="album_page_release_dates_label">%1$s argitaratua, jatorriz %2$s</string>
     <string name="album_page_shuffle_button">Nahastu</string>
     <string name="album_page_tracks_count_and_duration">%1$d abesti  •  %2$d minutu</string>
-    <string name="app_name">Tempus</string>
+    <string name="app_name">tampus</string>
     <string name="artist_adapter_radio_station_starting">Bilatzen…</string>
     <string name="artist_bottom_sheet_instant_mix">Berehalako nahasketa</string>
     <string name="artist_bottom_sheet_shuffle">Nahastu</string>
@@ -376,7 +376,7 @@
     <string name="server_unreachable_dialog_positive_button">Hala ere jarraitu</string>
     <string name="server_unreachable_dialog_summary">Eskatutako zerbitzaria ez dago erabilgarri. Jarraitzea aukeratzen baduzu, elkarrizketa-koadro hau ez da hurrengo orduan agertuko.</string>
     <string name="server_unreachable_dialog_title">Zerbitzaria eskuraezin</string>
-    <string name="settings_about_summary">Tempus Subsonic-erako iturri irekiko eta arina den musika-bezeroa da, Android-erako berariaz diseinatua eta eraikia.</string>
+    <string name="settings_about_summary">tampus Subsonic-erako iturri irekiko eta arina den musika-bezeroa da, Android-erako berariaz diseinatua eta eraikia.</string>
     <string name="settings_about_title">Honi buruz</string>
     <string name="settings_always_on_display">Beti pizturiko pantaila</string>
     <string name="settings_allow_playlist_duplicates">Zerrendan bikoiztuak onartu</string>
@@ -643,9 +643,9 @@
     <string name="undraw_page">unDraw</string>
     <string name="undraw_thanks">Esker berezi bat unDraw-i, zeinen ilustrazioak gabe aplikazio hau ederragoa egin ezin izango genukeen.</string>
     <string name="undraw_url" translatable="false">https://undraw.co/</string>
-    <string name="widget_label">Tempus Widgeta</string>
+    <string name="widget_label">tampus Widgeta</string>
     <string name="widget_not_playing">Ez da ezer erreproduzitzen ari</string>
-    <string name="widget_placeholder_subtitle">Tempus ireki</string>
+    <string name="widget_placeholder_subtitle">tampus ireki</string>
     <string name="widget_time_elapsed_placeholder">0:00</string>
     <string name="widget_time_duration_placeholder">0:00</string>
     <string name="widget_content_desc_album_art">Diskoaren azala</string>
@@ -715,12 +715,12 @@
         <item>@string/sleep_timer_end_of_track_label</item>
         <item>Pertsonalizatua…</item>
     </string-array>
-    <string name="customactivityoncrash_error_activity_error_occurred_explanation">Tempus kraskatu da.</string>
+    <string name="customactivityoncrash_error_activity_error_occurred_explanation">tampus kraskatu da.</string>
 
     <!-- Crash Activity -->
 
     <string name="ca_info_label">Informazioa</string>
-    <string name="ca_info_title">Tempus kraskatu da</string>
+    <string name="ca_info_title">tampus kraskatu da</string>
     <string name="ca_info_description">
         Mesedez, ireki arazo bat GitHub-en eta erantsi erregistroen kopia hau konpontzeko.
     </string>
@@ -822,7 +822,7 @@
     <string name="la_appbar_permission_title">Baimenen kudeaketa</string>
     <string name="la_appbar_themes_title">Itxura-editorea</string>
     <string name="la_appbar_server_title">Zerbitzari-editorea</string>
-    <string name="la_greeting_description">Ongi etorri Tempus-era, Subsonic-erako kode irekiko musika-bezeroa, Androiderako berariaz diseinatu eta garatua.</string>
+    <string name="la_greeting_description">Ongi etorri tampus-era, Subsonic-erako kode irekiko musika-bezeroa, Androiderako berariaz diseinatu eta garatua.</string>
     <string name="la_server_title">Zerbitzariaren konfigurazioa</string>
     <string name="la_server_field_server_empty_error">Derrigorrezko eremua</string>
     <string name="la_server_field_server_url_error">URLa ez da baliozkoa</string>

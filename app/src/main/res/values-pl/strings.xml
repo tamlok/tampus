@@ -53,7 +53,7 @@
     <string name="album_page_release_dates_label">Wydane %1$s, oryginalnie %2$s</string>
     <string name="album_page_shuffle_button">Odtwarzaj losowo</string>
     <string name="album_page_tracks_count_and_duration">%1$d utworów  •  %2$d minut</string>
-    <string name="app_name">Tempus</string>
+    <string name="app_name">tampus</string>
     <string name="artist_adapter_radio_station_starting">Szukanie…</string>
     <string name="artist_bottom_sheet_instant_mix">Natychmiastowy mix mix</string>
     <string name="artist_bottom_sheet_shuffle">Odtwórz losowo</string>
@@ -477,7 +477,7 @@
     <string name="server_unreachable_dialog_positive_button">Kontynuuj mimo wszystko</string>
     <string name="server_unreachable_dialog_summary">Wybrany serwer jest niedostępny. Jeżeli wybierzesz żeby kontynuować ta informacja nie będzie się wyświetlać przez następną godzinę.</string>
     <string name="server_unreachable_dialog_title">Serwer jest niedostępny</string>
-    <string name="settings_about_summary">Tempus jest otwarto-źródłowym i lekkim klientem muzycznym dla Subsonic, stworzonym i zbudowanym natywnie dla Androida.</string>
+    <string name="settings_about_summary">tampus jest otwarto-źródłowym i lekkim klientem muzycznym dla Subsonic, stworzonym i zbudowanym natywnie dla Androida.</string>
     <string name="settings_about_title">O aplikacji</string>
     <string name="settings_always_on_display">Always on display</string>
     <string name="settings_allow_playlist_duplicates">Zezwalaj na dodawania duplikatów do playlist</string>
@@ -765,9 +765,9 @@
     <string name="undraw_page">unDraw</string>
     <string name="undraw_thanks">Specjalne podziękowania dla unDraw bez którego ilustracji nie mogliśmy uczynić tej aplikacji jeszcze piękniejszą.</string>
     <string name="undraw_url">https://undraw.co/</string>
-    <string name="widget_label">Widget Tempus</string>
+    <string name="widget_label">Widget tampus</string>
     <string name="widget_not_playing">Nie odtwarza</string>
-    <string name="widget_placeholder_subtitle">Otwórz Tempus</string>
+    <string name="widget_placeholder_subtitle">Otwórz tampus</string>
     <string name="widget_time_elapsed_placeholder">0:00</string>
     <string name="widget_time_duration_placeholder">0:00</string>
     <string name="widget_content_desc_album_art">Okładka albumu</string>
@@ -850,12 +850,12 @@
         <item>Niestandardowwy\u2026</item>
     </string-array>
 	
-    <string name="customactivityoncrash_error_activity_error_occurred_explanation">Tempus przestał działać.</string>
+    <string name="customactivityoncrash_error_activity_error_occurred_explanation">tampus przestał działać.</string>
 
     <!-- Crash Activity -->
 
     <string name="ca_info_label">Informacja</string>
-    <string name="ca_info_title">Tempus przestał działać</string>
+    <string name="ca_info_title">tampus przestał działać</string>
 	
     <string name="ca_info_description">
         Otwórz problem na GitHubie i załącz kopię raportu, aby pomóć rozwiązać ten problem.
@@ -896,7 +896,7 @@
     <string name="la_appbar_themes_title">Edytor motywów</string>
     <string name="la_appbar_server_title">Edytor serwerów</string>
 
-    <string name="la_greeting_description">Witaj w Tempus, otwarto-źródłowym kliencie muzycznym dla Subsonic, stworzonym i zbudowanym natywnie dla Androida.</string>
+    <string name="la_greeting_description">Witaj w tampus, otwarto-źródłowym kliencie muzycznym dla Subsonic, stworzonym i zbudowanym natywnie dla Androida.</string>
 
     <string name="la_server_title">Konfiguracja serwera</string>
 

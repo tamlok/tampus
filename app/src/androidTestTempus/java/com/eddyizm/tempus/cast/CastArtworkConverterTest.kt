@@ -8,6 +8,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.eddyizm.tempus.App
+import com.eddyizm.tempus.BuildConfig
 import com.eddyizm.tempus.util.Preferences
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -51,7 +52,7 @@ class CastArtworkConverterTest {
     // AlbumArtContentProvider (see MappingUtil / SessionMediaItem).
     private fun albumItem(): MediaItem {
         val artworkUri = Uri.parse(
-            "content://com.eddyizm.tempus.debug.albumart.provider/albumArt/al-123"
+            "content://${BuildConfig.APPLICATION_ID}.albumart.provider/albumArt/al-123"
         )
         return MediaItem.Builder()
             .setUri("https://example.org/rest/stream?id=42")

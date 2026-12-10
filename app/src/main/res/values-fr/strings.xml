@@ -54,7 +54,7 @@
     <string name="album_page_release_dates_label">Sorti le %1$s, initialement %2$s</string>
     <string name="album_page_shuffle_button">Mélanger</string>
     <string name="album_page_tracks_count_and_duration">%1$d titres  •  %2$d minutes</string>
-    <string name="app_name">Tempus</string>
+    <string name="app_name">tampus</string>
     <string name="artist_adapter_radio_station_starting">Recherche…</string>
     <string name="artist_bottom_sheet_instant_mix">Mix instantané</string>
     <string name="artist_bottom_sheet_shuffle">Mélanger</string>
@@ -366,7 +366,7 @@
     <string name="server_unreachable_dialog_positive_button">Continuer quand même</string>
     <string name="server_unreachable_dialog_summary">Le serveur est injoignable. Si vous décidez de continuer, cette fenêtre n\'apparaîtra plus pendant une heure.</string>
     <string name="server_unreachable_dialog_title">Serveur injoignable</string>
-    <string name="settings_about_summary">Tempus est un client open source et léger pour Subsonic, développé et compilé nativement pour Android.</string>
+    <string name="settings_about_summary">tampus est un client open source et léger pour Subsonic, développé et compilé nativement pour Android.</string>
     <string name="settings_about_title">À propos</string>
     <string name="settings_always_on_display">Toujours visible</string>
     <string name="settings_allow_playlist_duplicates">Autoriser l\'ajout de doublons à une playlist</string>
@@ -622,9 +622,9 @@
     <string name="track_info_year">Année</string>
     <string name="undraw_page">unDraw</string>
     <string name="undraw_thanks">Un grand merci à unDraw, nous n\'aurions pas pu rendre cette application aussi belle sans leurs illustrations.</string>
-    <string name="widget_label">Widget Tempus</string>
+    <string name="widget_label">Widget tampus</string>
     <string name="widget_not_playing">Pas de lecture</string>
-    <string name="widget_placeholder_subtitle">Ouvrir Tempus</string>
+    <string name="widget_placeholder_subtitle">Ouvrir tampus</string>
     <string name="widget_time_elapsed_placeholder">0:00</string>
     <string name="widget_time_duration_placeholder">0:00</string>
     <string name="widget_content_desc_album_art">Couverture de l\'album</string>
@@ -694,12 +694,12 @@
         <item>@string/sleep_timer_end_of_track_label</item>
         <item>Custom\u2026</item>
     </string-array>
-    <string name="customactivityoncrash_error_activity_error_occurred_explanation">Tempus a planté.</string>
+    <string name="customactivityoncrash_error_activity_error_occurred_explanation">tampus a planté.</string>
 
     <!-- Crash Activity -->
 
     <string name="ca_info_label">Info</string>
-    <string name="ca_info_title">Tempus a planté</string>
+    <string name="ca_info_title">tampus a planté</string>
     <string name="ca_info_description">
         Veuillez créer une fiche problème sur GitHub en incluant une copie des rapports pour signaler ce plantage.
     </string>

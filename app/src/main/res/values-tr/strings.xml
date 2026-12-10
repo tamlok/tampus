@@ -28,7 +28,7 @@
     <string name="album_page_release_dates_label">%1$s tarihinde yayınlandı, orijinali %2$s</string>
     <string name="album_page_shuffle_button">Karıştır</string>
     <string name="album_page_tracks_count_and_duration">%1$d parça  •  %2$d dakika</string>
-    <string name="app_name">Tempus</string>
+    <string name="app_name">tampus</string>
     <string name="artist_adapter_radio_station_starting">Aranıyor…</string>
     <string name="artist_bottom_sheet_instant_mix">Anında karışım</string>
     <string name="artist_bottom_sheet_shuffle">Karıştır</string>
@@ -261,7 +261,7 @@
     <string name="server_unreachable_dialog_positive_button">Yine de devam et</string>
     <string name="server_unreachable_dialog_summary">İstenen sunucuya ulaşılamıyor. Devam etmeyi seçerseniz bu iletişim penceresi bir saat boyunca tekrar görünmez.</string>
     <string name="server_unreachable_dialog_title">Sunucuya ulaşılamıyor</string>
-    <string name="settings_about_summary">Tempus, Subsonic için açık kaynaklı ve hafif bir müzik istemcisidir, Android için yerel olarak tasarlanıp geliştirilmiştir.</string>
+    <string name="settings_about_summary">tampus, Subsonic için açık kaynaklı ve hafif bir müzik istemcisidir, Android için yerel olarak tasarlanıp geliştirilmiştir.</string>
     <string name="settings_about_title">Hakkında</string>
     <string name="settings_always_on_display">Her zaman açık ekran</string>
     <string name="settings_audio_transcode_download_format">Dönüştürme formatı</string>
@@ -427,9 +427,9 @@
     <string name="undraw_thanks">İllüstrasyonlarıyla bu uygulamayı daha güzel hale getirmemize yardımcı olan unDraw’a özel teşekkürler.</string>
     <string name="undraw_url">https://undraw.co/</string>
     <string name="home_sync_starred_albums_title">Yıldızlı Albümleri Senkronize Et</string>
-    <string name="widget_label">Tempus Widget</string>
+    <string name="widget_label">tampus Widget</string>
     <string name="widget_not_playing">Şu an oynatılmıyor</string>
-    <string name="widget_placeholder_subtitle">Tempus’yu aç</string>
+    <string name="widget_placeholder_subtitle">tampus’yu aç</string>
     <string name="widget_time_elapsed_placeholder">0:00</string>
     <string name="widget_time_duration_placeholder">0:00</string>
     <string name="widget_content_desc_album_art">Albüm kapağı</string>

@@ -29,7 +29,7 @@
     <string name="album_page_release_dates_label">Lansat pe %1$s, inițial %2$s</string>
     <string name="album_page_shuffle_button">Amestecare</string>
     <string name="album_page_tracks_count_and_duration">%1$d cântece  •  %2$d minute</string>
-    <string name="app_name">Tempus</string>
+    <string name="app_name">tampus</string>
     <string name="artist_adapter_radio_station_starting">Se caută…</string>
     <string name="artist_bottom_sheet_instant_mix">Mix instant</string>
     <string name="artist_bottom_sheet_shuffle">Amestecare</string>
@@ -296,7 +296,7 @@
     <string name="server_unreachable_dialog_positive_button">Continuaţi oricum</string>
     <string name="server_unreachable_dialog_summary">Serverul solicitat este indisponibil. Dacă alegeți să continuați, acest dialog nu va apărea pentru următoarea oră.</string>
     <string name="server_unreachable_dialog_title">Server inaccesibil</string>
-    <string name="settings_about_summary">Tempus este un client de muzică open source și ușor pentru Subsonic, proiectat și construit nativ pentru Android.</string>
+    <string name="settings_about_summary">tampus este un client de muzică open source și ușor pentru Subsonic, proiectat și construit nativ pentru Android.</string>
     <string name="settings_about_title">Despre</string>
     <string name="settings_always_on_display">Afișaj mereu activ</string>
     <string name="settings_allow_playlist_duplicates">Permiteți adăugarea duplicatelor la playlist</string>
@@ -498,9 +498,9 @@
     <string name="undraw_page">unDraw</string>
     <string name="undraw_thanks">Mulțumiri speciale merită unDraw fără ale cărui ilustrații nu am putut face această aplicație mai frumoasă.</string>
     <string name="undraw_url">https://undraw.co/</string>
-    <string name="widget_label">Widget Tempus</string>
+    <string name="widget_label">Widget tampus</string>
     <string name="widget_not_playing">Nu se redă</string>
-    <string name="widget_placeholder_subtitle">Deschideți Tempus</string>
+    <string name="widget_placeholder_subtitle">Deschideți tampus</string>
     <string name="widget_time_elapsed_placeholder">0:00</string>
     <string name="widget_time_duration_placeholder">0:00</string>
     <string name="widget_content_desc_album_art">Ilustrație album</string>

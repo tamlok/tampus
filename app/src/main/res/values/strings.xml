@@ -54,7 +54,7 @@
     <string name="album_page_release_dates_label">Released on %1$s, originally %2$s</string>
     <string name="album_page_shuffle_button">Shuffle</string>
     <string name="album_page_tracks_count_and_duration">%1$d songs  •  %2$d minutes</string>
-    <string name="app_name">Tempus</string>
+    <string name="app_name">tampus</string>
     <string name="artist_adapter_radio_station_starting">Searching…</string>
     <string name="artist_bottom_sheet_instant_mix">Instant mix</string>
     <string name="artist_bottom_sheet_shuffle">Shuffle</string>
@@ -484,7 +484,7 @@
     <string name="server_unreachable_dialog_positive_button">Continue anyway</string>
     <string name="server_unreachable_dialog_summary">The requested server is unavailable. If you choose to continue this dialog will not appear for the next hour.</string>
     <string name="server_unreachable_dialog_title">Server unreachable</string>
-    <string name="settings_about_summary">Tempus is an open source and lightweight music client for Subsonic, designed and built natively for Android.</string>
+    <string name="settings_about_summary">tampus is an open source and lightweight music client for Subsonic, designed and built natively for Android.</string>
     <string name="settings_about_title">About</string>
     <string name="settings_always_on_display">Always on display</string>
     <string name="settings_allow_playlist_duplicates">Allow adding duplicates to playlist</string>
@@ -776,9 +776,9 @@
     <string name="undraw_page">unDraw</string>
     <string name="undraw_thanks">A special thanks goes to unDraw without whose illustrations we could not have made this application more beautiful.</string>
     <string name="undraw_url" translatable="false">https://undraw.co/</string>
-    <string name="widget_label">Tempus Widget</string>
+    <string name="widget_label">tampus Widget</string>
     <string name="widget_not_playing">Not playing</string>
-    <string name="widget_placeholder_subtitle">Open Tempus</string>
+    <string name="widget_placeholder_subtitle">Open tampus</string>
     <string name="widget_time_elapsed_placeholder">0:00</string>
     <string name="widget_time_duration_placeholder">0:00</string>
     <string name="widget_content_desc_album_art">Album artwork</string>
@@ -860,7 +860,7 @@
         <item>@string/sleep_timer_end_of_track_label</item>
         <item>Custom\u2026</item>
     </string-array>
-    <string name="customactivityoncrash_error_activity_error_occurred_explanation">Tempus crashed.</string>
+    <string name="customactivityoncrash_error_activity_error_occurred_explanation">tampus crashed.</string>
     <string name="playlist_error_not_found_title">Playlist not found</string>
     <string name="playlist_error_not_found_message">This playlist could not be found on the server. It will be removed from your local cache.</string>
     <string name="playlist_error_not_found_toast">Playlist removed from cache</string>
@@ -869,7 +869,7 @@
     <!-- Crash Activity -->
 
     <string name="ca_info_label">Info</string>
-    <string name="ca_info_title">Tempus Crashed</string>
+    <string name="ca_info_title">tampus Crashed</string>
     <string name="ca_info_device_info" translatable="false">Device Information</string>
     <string name="ca_info_description">
         Please open an issue on GitHub and include a copy of the crash report to address it.
@@ -908,7 +908,7 @@
     <string name="la_appbar_themes_title">Theme editor</string>
     <string name="la_appbar_server_title">Server editor</string>
 
-    <string name="la_greeting_description">Welcome to Tempus, an open-source music client for Subsonic, designed and built natively for Android.</string>
+    <string name="la_greeting_description">Welcome to tampus, an open-source music client for Subsonic, designed and built natively for Android.</string>
 
     <string name="la_server_title">Server Setup</string>
     <string name="la_server_field_server_empty_error">Mandatory field</string>
