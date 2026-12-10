@@ -58,4 +58,8 @@ public class OpenSubsonicExtensionsUtil {
     public static boolean isSonicSimilarityExtensionAvailable() {
         return hasExtensionVersion(getOpenSubsonicExtensions(), "sonicSimilarity", 1);
     }
+
+    public static boolean isPlaybackReportExtensionAvailable() {
+        return getOpenSubsonicExtension("playbackReport") != null;
+    }
 }
