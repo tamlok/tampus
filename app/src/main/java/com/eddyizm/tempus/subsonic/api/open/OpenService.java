@@ -12,4 +12,11 @@ import retrofit2.http.QueryMap;
 public interface OpenService {
     @GET("getLyricsBySongId")
     Call<ApiResponse> getLyricsBySongId(@QueryMap Map<String, String> params, @Query("id") String id);
+
+    @GET("getSonicSimilarTracks")
+    Call<ApiResponse> getSonicSimilarTracks(
+            @QueryMap Map<String, String> params,
+            @Query("id") String id,
+            @Query("count") int count
+    );
 }

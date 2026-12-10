@@ -27,6 +27,22 @@ public class OpenSubsonicExtensionsUtil {
         return getOpenSubsonicExtensions().stream().filter(openSubsonicExtension -> openSubsonicExtension.getName().equals(extensionName)).findAny().orElse(null);
     }
 
+    static boolean hasExtensionVersion(List<OpenSubsonicExtension> extensions, String extensionName, int expectedVersion) {
+        if (extensions == null || extensionName == null) return false;
+
+        for (OpenSubsonicExtension extension : extensions) {
+            if (extension == null || !extensionName.equals(extension.getName())) continue;
+            List<Integer> versions = extension.getVersions();
+            if (versions == null) continue;
+            for (Integer version : versions) {
+                if (version != null && version == expectedVersion) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public static boolean isTranscodeOffsetExtensionAvailable() {
         return getOpenSubsonicExtension("transcodeOffset") != null;
     }
@@ -37,5 +53,9 @@ public class OpenSubsonicExtensionsUtil {
 
     public static boolean isSongLyricsExtensionAvailable() {
         return getOpenSubsonicExtension("songLyrics") != null;
+    }
+
+    public static boolean isSonicSimilarityExtensionAvailable() {
+        return hasExtensionVersion(getOpenSubsonicExtensions(), "sonicSimilarity", 1);
     }
 }

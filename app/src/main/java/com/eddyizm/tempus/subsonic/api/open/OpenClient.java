@@ -23,4 +23,9 @@ public class OpenClient {
         Log.d(TAG, "getLyricsBySongId()");
         return openService.getLyricsBySongId(subsonic.getParams(), id);
     }
+
+    public Call<ApiResponse> getSonicSimilarTracks(String id, int count) {
+        Log.d(TAG, "getSonicSimilarTracks()");
+        return openService.getSonicSimilarTracks(subsonic.getParams(), id, Math.max(1, count));
+    }
 }

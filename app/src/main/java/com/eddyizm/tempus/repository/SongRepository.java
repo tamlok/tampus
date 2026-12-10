@@ -10,12 +10,18 @@ import com.eddyizm.tempus.subsonic.base.ApiResponse;
 import com.eddyizm.tempus.subsonic.models.Child;
 import com.eddyizm.tempus.subsonic.models.SubsonicResponse;
 import com.eddyizm.tempus.util.Constants.SeedType;
+import com.eddyizm.tempus.subsonic.Subsonic;
+import com.eddyizm.tempus.subsonic.models.ResponseStatus;
+import com.eddyizm.tempus.subsonic.models.SonicMatch;
+import com.eddyizm.tempus.util.OpenSubsonicExtensionsUtil;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.Set;
 
 import retrofit2.Call;
@@ -25,6 +31,18 @@ import retrofit2.Response;
 public class SongRepository {
 
     private static final String TAG = "SongRepository";
+
+    private final Supplier<Subsonic> subsonicSupplier;
+    private final BooleanSupplier sonicSimilarityAvailable;
+
+    public SongRepository() {
+        this(() -> App.getSubsonicClientInstance(false), OpenSubsonicExtensionsUtil::isSonicSimilarityExtensionAvailable);
+    }
+
+    SongRepository(Supplier<Subsonic> subsonicSupplier, BooleanSupplier sonicSimilarityAvailable) {
+        this.subsonicSupplier = subsonicSupplier;
+        this.sonicSimilarityAvailable = sonicSimilarityAvailable;
+    }
 
     public interface MediaCallbackInternal {
         void onSongsAvailable(List<Child> songs);
@@ -78,7 +96,7 @@ public class SongRepository {
                 }
 
                 if (current.size() < count / 2) {
-                    fetchSimilarOnly(id, count, remainder -> {
+                    MediaCallbackInternal mergeRemainder = remainder -> {
                         for (Child r : remainder) {
                             if (!trackIds.contains(r.getId())) {
                                 current.add(r);
@@ -86,7 +104,12 @@ public class SongRepository {
                             }
                         }
                         instantMix.postValue(current);
-                    });
+                    };
+                    if (type == SeedType.TRACK && sonicSimilarityAvailable.getAsBoolean()) {
+                        fetchSonicSimilarWithFallback(id, count, mergeRemainder);
+                    } else {
+                        fetchSimilarOnly(id, count, mergeRemainder);
+                    }
                 } else {
                     instantMix.postValue(current);
                 }
@@ -156,7 +179,7 @@ public class SongRepository {
     }
 
     private void fetchAlbumSongs(String albumId, int count, MediaCallbackInternal callback) {
-        App.getSubsonicClientInstance(false).getBrowsingClient().getAlbum(albumId).enqueue(new Callback<ApiResponse>() {
+        subsonicSupplier.get().getBrowsingClient().getAlbum(albumId).enqueue(new Callback<ApiResponse>() {
             @Override
             public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                 if (response.isSuccessful() && response.body() != null && 
@@ -179,7 +202,7 @@ public class SongRepository {
     }
 
     private void fetchSimilarByArtist(String artistId, final int count, final MediaCallbackInternal callback) {
-        App.getSubsonicClientInstance(false)
+        subsonicSupplier.get()
                 .getBrowsingClient()
                 .getSimilarSongs2(artistId, count)
                 .enqueue(new Callback<ApiResponse>() {
@@ -202,7 +225,7 @@ public class SongRepository {
     }
 
     private void fetchSingleTrackThenSimilar(String trackId, int count, MediaCallbackInternal callback) {
-        App.getSubsonicClientInstance(false).getBrowsingClient().getSong(trackId).enqueue(new Callback<ApiResponse>() {
+        subsonicSupplier.get().getBrowsingClient().getSong(trackId).enqueue(new Callback<ApiResponse>() {
             @Override
             public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                 if (response.isSuccessful() && response.body() != null) {
@@ -221,29 +244,85 @@ public class SongRepository {
     }
 
     private void fetchSimilarOnly(String id, int count, MediaCallbackInternal callback) {
-        App.getSubsonicClientInstance(false).getBrowsingClient().getSimilarSongs(id, count).enqueue(new Callback<ApiResponse>() {
+        subsonicSupplier.get().getBrowsingClient().getSimilarSongs(id, count).enqueue(new Callback<ApiResponse>() {
             @Override
             public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                 List<Child> songs = extractSongs(response, "similarSongs");
                 if (!songs.isEmpty()) {
                     int limit = Math.min(count, songs.size());
                     callback.onSongsAvailable(songs.subList(0, limit));
+                } else {
+                    callback.onSongsAvailable(Collections.emptyList());
                 }
             }
-
             @Override
             public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
                 Log.e(TAG, "fetchSimilarOnly.onFailure()", t);
+                callback.onSongsAvailable(Collections.emptyList());
             }
         });
+    }
+
+    private void fetchSonicSimilarWithFallback(String trackId, int count, MediaCallbackInternal callback) {
+        subsonicSupplier.get()
+                .getOpenClient()
+                .getSonicSimilarTracks(trackId, count)
+                .enqueue(new Callback<ApiResponse>() {
+                    @Override
+                    public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
+                        List<Child> songs = extractSonicSimilarSongs(response, trackId);
+                        if (!songs.isEmpty()) {
+                            int limit = Math.min(Math.max(1, count), songs.size());
+                            callback.onSongsAvailable(new ArrayList<>(songs.subList(0, limit)));
+                        } else {
+                            fetchSimilarOnly(trackId, count, callback);
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
+                        Log.w(TAG, "fetchSonicSimilarWithFallback.onFailure(), falling back to getSimilarSongs", t);
+                        fetchSimilarOnly(trackId, count, callback);
+                    }
+                });
     }
 
 
     public MutableLiveData<List<Child>> getContinuousMix(String trackId, String artistId, int count) {
         MutableLiveData<List<Child>> continuousMix = new MutableLiveData<>();
 
+        if (trackId != null && !trackId.isEmpty() && sonicSimilarityAvailable.getAsBoolean()) {
+            subsonicSupplier.get()
+                    .getOpenClient()
+                    .getSonicSimilarTracks(trackId, count)
+                    .enqueue(new Callback<ApiResponse>() {
+                        @Override
+                        public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
+                            List<Child> songs = extractSonicSimilarSongs(response, trackId);
+                            if (!songs.isEmpty()) {
+                                int limit = Math.min(Math.max(1, count), songs.size());
+                                continuousMix.postValue(new ArrayList<>(songs.subList(0, limit)));
+                            } else {
+                                fetchContinuousStandardMix(trackId, artistId, count, continuousMix);
+                            }
+                        }
+
+                        @Override
+                        public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
+                            Log.w(TAG, "getContinuousMix sonic similarity failed, falling back", t);
+                            fetchContinuousStandardMix(trackId, artistId, count, continuousMix);
+                        }
+                    });
+        } else {
+            fetchContinuousStandardMix(trackId, artistId, count, continuousMix);
+        }
+
+        return continuousMix;
+    }
+
+    private void fetchContinuousStandardMix(String trackId, String artistId, int count, MutableLiveData<List<Child>> target) {
         if (artistId != null && !artistId.isEmpty()) {
-            App.getSubsonicClientInstance(false)
+            subsonicSupplier.get()
                     .getBrowsingClient()
                     .getSimilarSongs2(artistId, count)
                     .enqueue(new Callback<ApiResponse>() {
@@ -251,26 +330,24 @@ public class SongRepository {
                         public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
                             List<Child> songs = extractSongs(response, "similarSongs2");
                             if (!songs.isEmpty()) {
-                                continuousMix.postValue(songs);
+                                target.postValue(songs);
                             } else {
-                                fetchContinuousFallback(trackId, count, continuousMix);
+                                fetchContinuousFallback(trackId, count, target);
                             }
                         }
 
                         @Override
                         public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                            fetchContinuousFallback(trackId, count, continuousMix);
+                            fetchContinuousFallback(trackId, count, target);
                         }
                     });
         } else {
-            fetchContinuousFallback(trackId, count, continuousMix);
+            fetchContinuousFallback(trackId, count, target);
         }
-
-        return continuousMix;
     }
 
     private void fetchContinuousFallback(String trackId, int count, MutableLiveData<List<Child>> target) {
-        App.getSubsonicClientInstance(false)
+        subsonicSupplier.get()
                 .getBrowsingClient()
                 .getSimilarSongs(trackId, count)
                 .enqueue(new Callback<ApiResponse>() {
@@ -299,6 +376,29 @@ public class SongRepository {
         }
 
         return new ArrayList<>();
+    }
+
+    static List<Child> extractSonicSimilarSongs(Response<ApiResponse> response, String seedTrackId) {
+        if (response == null || !response.isSuccessful() || response.body() == null) {
+            return new ArrayList<>();
+        }
+        SubsonicResponse res = response.body().getSubsonicResponse();
+        if (res == null || ResponseStatus.FAILED.equals(res.getStatus()) || res.getError() != null) {
+            return new ArrayList<>();
+        }
+        List<SonicMatch> matches = res.getSonicMatch();
+        if (matches == null || matches.isEmpty()) {
+            return new ArrayList<>();
+        }
+        List<Child> songs = new ArrayList<>();
+        for (SonicMatch match : matches) {
+            if (match == null) continue;
+            Child entry = match.getEntry();
+            if (entry == null) continue;
+            if (seedTrackId != null && seedTrackId.equals(entry.getId())) continue;
+            songs.add(entry);
+        }
+        return songs;
     }
 
     public MutableLiveData<List<Child>> getRandomSample(int number, Integer fromYear, Integer toYear) {
