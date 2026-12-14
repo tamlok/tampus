@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/tamlok/tampus/releases/tag/v1.1.0) (2026-12-15)
+## What's Changed
+* feat(media): support Play, Pause, and Play/Pause keys while tampus is in the foreground
+* feat(playback): restore the saved queue when resuming playback after Android stops the background service
+* chore(i18n): add Simplified Chinese translations for tampus features
+* build: rename APK and app bundle files to start with `tampus` instead of `app`
+
 ## [1.0.0](https://github.com/tamlok/tampus/releases/tag/v1.0.0) (2026-12-11)
 First release of **tampus** (forked from Tempus v4.34.0).
 
