@@ -550,4 +550,12 @@ open class BaseSessionCallback(
         }
         return Futures.immediateFuture(updatedMediaItems)
     }
+
+    override fun onPlaybackResumption(
+        mediaSession: MediaSession,
+        controller: MediaSession.ControllerInfo,
+        isForPlayback: Boolean
+    ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+        return PlaybackResumptionLoader.defaultInstance.load(mediaSession.player, isForPlayback)
+    }
 }

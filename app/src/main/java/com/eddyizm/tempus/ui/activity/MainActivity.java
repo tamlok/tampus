@@ -115,6 +115,11 @@ public class MainActivity extends BaseActivity {
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent event) {
         if (com.eddyizm.tempus.lan.LanRemoteVolume.dispatch(event)) return true;
+        if (isUserAuthenticated()
+                && !com.eddyizm.tempus.lan.LanRemoteSession.isActive()
+                && com.eddyizm.tempus.service.ForegroundMediaKeyHandler.dispatch(event, getMediaBrowserListenableFuture())) {
+            return true;
+        }
         return super.dispatchKeyEvent(event);
     }
 
