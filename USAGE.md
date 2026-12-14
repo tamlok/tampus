@@ -75,7 +75,9 @@ This app works with any service that implements the Subsonic API, including:
 ## Getting Started
 
 ### Installation
-1. Download the APK from the [Releases](https://github.com/eddyizm/tempus/releases) section
+1. Download an APK from [tampus releases](https://github.com/tamlok/tampus/releases):
+   - `tampus.apk` — standard build with Android Auto, Chromecast, and GitHub update checks (`tampus-tempus-release.apk` in v1.1.0).
+   - `tampus-degoogled.apk` — Google-free build without those features (`tampus-degoogled-release.apk` in v1.1.0).
 2. Enable "Install from unknown sources" in your Android settings
 3. Install the application
 
@@ -491,7 +493,7 @@ If your server supports the OpenSubsonic `playbackReport` extension, Tempus inst
 
 ## Android Auto
 
-Android Auto needs the `app-tempus` build from the GitHub releases. The degoogled build, `app-degoogled` and the version on F-Droid and IzzyOnDroid, does not offer your library to Android Auto, and its Settings has no Android Auto page.
+Android Auto requires the [standard build](#installation). The degoogled build does not offer your library to Android Auto or include its settings page.
 
 ### Enabling on your head unit
 
