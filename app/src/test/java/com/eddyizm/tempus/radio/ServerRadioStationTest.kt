@@ -15,7 +15,6 @@ import com.eddyizm.tempus.subsonic.models.Genre
 import com.eddyizm.tempus.subsonic.models.Genres
 import com.eddyizm.tempus.subsonic.models.ResponseStatus
 import com.eddyizm.tempus.subsonic.models.SimilarSongs
-import com.eddyizm.tempus.subsonic.models.SimilarSongs2
 import com.eddyizm.tempus.subsonic.models.Songs
 import com.eddyizm.tempus.subsonic.models.SubsonicResponse
 import com.google.common.util.concurrent.Futures
@@ -179,6 +178,39 @@ class ServerRadioStationTest {
     }
 
     @Test
+    fun somethingNew_keepsTheTrackSeedWhenSonicFailsAndArtistIsKnown() {
+        val subsonic = mock(Subsonic::class.java)
+        val albumSongListClient = mock(AlbumSongListClient::class.java)
+        val browsingClient = mock(BrowsingClient::class.java)
+        val openClient = mock(OpenClient::class.java)
+        `when`(subsonic.albumSongListClient).thenReturn(albumSongListClient)
+        `when`(subsonic.browsingClient).thenReturn(browsingClient)
+        `when`(subsonic.openClient).thenReturn(openClient)
+        val seed = child("seed", playCount = 0L, artistId = "artist")
+        `when`(albumSongListClient.getRandomSongs(ServerRadioStationRules.SOMETHING_NEW_BATCH_SIZE, null, null))
+            .thenReturn(ImmediateCall(Response.success(randomSongsResponse(listOf(seed)))))
+        `when`(openClient.getSonicSimilarTracks(seed.id, ServerRadioStationRules.SEED_MIX_COUNT))
+            .thenReturn(ImmediateCall(failure = IOException("timeout")))
+        `when`(browsingClient.getSimilarSongs(seed.id, ServerRadioStationRules.SEED_MIX_COUNT))
+            .thenReturn(ImmediateCall(Response.success(okResponse {
+                similarSongs = SimilarSongs().apply { songs = listOf(child("other", artistId = "other-artist")) }
+            })))
+
+        val repo = ServerRadioRepository(
+            subsonicSupplier = { subsonic },
+            sonicSimilarityAvailable = { true },
+            ratingFilter = { it },
+        )
+        var result: ServerRadioRepository.PlayResult? = null
+        repo.resolveStationQueue(
+            ServerRadioStation(ServerRadioStationRules.ID_SOMETHING_NEW, ServerRadioStation.Kind.SomethingNew)
+        ) { result = it }
+
+        val songs = (result as ServerRadioRepository.PlayResult.Ready).songs
+        assertEquals(listOf("seed", "other"), songs.map { it.id })
+    }
+
+    @Test
     fun randomAlbum_fallsBackToShuffledAlbumTracksWhenSimilarMixFails() {
         val subsonic = mock(Subsonic::class.java)
         val albumSongListClient = mock(AlbumSongListClient::class.java)
@@ -194,8 +226,6 @@ class ServerRadioStationTest {
             .thenReturn(ImmediateCall(Response.success(albumList2Response(listOf(album)))))
         `when`(browsingClient.getAlbum("alb1"))
             .thenReturn(ImmediateCall(Response.success(albumTracksResponse(listOf(t1, t2)))))
-        `when`(browsingClient.getSimilarSongs2("art1", ServerRadioStationRules.SEED_MIX_COUNT))
-            .thenReturn(ImmediateCall(failure = IOException("boom")))
         `when`(browsingClient.getSimilarSongs("t1", ServerRadioStationRules.SEED_MIX_COUNT))
             .thenReturn(ImmediateCall(failure = IOException("boom")))
         `when`(browsingClient.getSimilarSongs("t2", ServerRadioStationRules.SEED_MIX_COUNT))

@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+* fix(playback): keep Continuous Play and track-seeded Server Radio recommendations based on the song, not its artist, and allow more time for similarity searches
 * fix(playlist): keep Play and Shuffle above the mini player in landscape
 
 ## [1.1.0](https://github.com/tamlok/tampus/releases/tag/v1.1.0) (2026-12-15)

@@ -725,22 +725,15 @@ public class MediaManager {
             Log.d(TAG, "Continuous Play: purging " + firstToKeep + " old items from queue");
             removeRange(queueTarget, 0, firstToKeep);
         }
-        String trackId = mediaItem.mediaId;
-        String artistId = mediaItem.mediaMetadata.extras != null
-                ? mediaItem.mediaMetadata.extras.getString("artistId")
-                : null;
 
-        LiveData<List<Child>> instantMix =
-                getSongRepository().getContinuousMix(trackId, artistId, 25);
+        LiveData<List<Child>> instantMix = getSongRepository().getContinuousMix(mediaItem.mediaId, 25);
 
         instantMix.observeForever(new Observer<List<Child>>() {
             @Override
             public void onChanged(List<Child> media) {
                 instantMix.removeObserver(this);
 
-                // Filter against current queue before deciding if we need fallback.
-                // getSimilarSongs2 doesn't know what's already queued, so it may
-                // return tracks we already have. Filter first, then decide.
+                // Similar tracks may already be queued. Filter before deciding on random fallback.
                 if (media != null && !media.isEmpty()) {
                     List<Child> filtered = dedupAgainstQueue(media, queueTarget);
                     if (!filtered.isEmpty()) {

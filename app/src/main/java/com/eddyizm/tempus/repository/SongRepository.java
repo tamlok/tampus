@@ -136,8 +136,8 @@ public class SongRepository {
                         }
                         instantMix.postValue(current);
                     };
-                    if (type == SeedType.TRACK && sonicSimilarityAvailable.getAsBoolean()) {
-                        fetchSonicSimilarWithFallback(id, count, mergeRemainder);
+                    if (type == SeedType.TRACK) {
+                        fetchTrackMix(id, count, mergeRemainder);
                     } else {
                         fetchSimilarOnly(id, count, mergeRemainder);
                     }
@@ -294,7 +294,16 @@ public class SongRepository {
         });
     }
 
-    private void fetchSonicSimilarWithFallback(String trackId, int count, MediaCallbackInternal callback) {
+    private void fetchTrackMix(String trackId, int count, MediaCallbackInternal callback) {
+        if (trackId == null || trackId.isEmpty()) {
+            callback.onSongsAvailable(Collections.emptyList());
+            return;
+        }
+        if (!sonicSimilarityAvailable.getAsBoolean()) {
+            fetchSimilarOnly(trackId, count, callback);
+            return;
+        }
+
         subsonicSupplier.get()
                 .getOpenClient()
                 .getSonicSimilarTracks(trackId, count)
@@ -312,86 +321,16 @@ public class SongRepository {
 
                     @Override
                     public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                        Log.w(TAG, "fetchSonicSimilarWithFallback.onFailure(), falling back to getSimilarSongs", t);
+                        Log.w(TAG, "fetchTrackMix.onFailure(), falling back to getSimilarSongs", t);
                         fetchSimilarOnly(trackId, count, callback);
                     }
                 });
     }
 
-
-    public MutableLiveData<List<Child>> getContinuousMix(String trackId, String artistId, int count) {
+    public MutableLiveData<List<Child>> getContinuousMix(String trackId, int count) {
         MutableLiveData<List<Child>> continuousMix = new MutableLiveData<>();
-
-        if (trackId != null && !trackId.isEmpty() && sonicSimilarityAvailable.getAsBoolean()) {
-            subsonicSupplier.get()
-                    .getOpenClient()
-                    .getSonicSimilarTracks(trackId, count)
-                    .enqueue(new Callback<ApiResponse>() {
-                        @Override
-                        public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                            List<Child> songs = extractSonicSimilarSongs(response, trackId);
-                            if (!songs.isEmpty()) {
-                                int limit = Math.min(Math.max(1, count), songs.size());
-                                continuousMix.postValue(new ArrayList<>(songs.subList(0, limit)));
-                            } else {
-                                fetchContinuousStandardMix(trackId, artistId, count, continuousMix);
-                            }
-                        }
-
-                        @Override
-                        public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                            Log.w(TAG, "getContinuousMix sonic similarity failed, falling back", t);
-                            fetchContinuousStandardMix(trackId, artistId, count, continuousMix);
-                        }
-                    });
-        } else {
-            fetchContinuousStandardMix(trackId, artistId, count, continuousMix);
-        }
-
+        fetchTrackMix(trackId, count, continuousMix::postValue);
         return continuousMix;
-    }
-
-    private void fetchContinuousStandardMix(String trackId, String artistId, int count, MutableLiveData<List<Child>> target) {
-        if (artistId != null && !artistId.isEmpty()) {
-            subsonicSupplier.get()
-                    .getBrowsingClient()
-                    .getSimilarSongs2(artistId, count)
-                    .enqueue(new Callback<ApiResponse>() {
-                        @Override
-                        public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                            List<Child> songs = extractSongs(response, "similarSongs2");
-                            if (!songs.isEmpty()) {
-                                target.postValue(songs);
-                            } else {
-                                fetchContinuousFallback(trackId, count, target);
-                            }
-                        }
-
-                        @Override
-                        public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                            fetchContinuousFallback(trackId, count, target);
-                        }
-                    });
-        } else {
-            fetchContinuousFallback(trackId, count, target);
-        }
-    }
-
-    private void fetchContinuousFallback(String trackId, int count, MutableLiveData<List<Child>> target) {
-        subsonicSupplier.get()
-                .getBrowsingClient()
-                .getSimilarSongs(trackId, count)
-                .enqueue(new Callback<ApiResponse>() {
-                    @Override
-                    public void onResponse(@NonNull Call<ApiResponse> call, @NonNull Response<ApiResponse> response) {
-                        target.postValue(extractSongs(response, "similarSongs"));
-                    }
-
-                    @Override
-                    public void onFailure(@NonNull Call<ApiResponse> call, @NonNull Throwable t) {
-                        target.postValue(new ArrayList<>());
-                    }
-                });
     }
 
     private List<Child> extractSongs(Response<ApiResponse> response, String type) {

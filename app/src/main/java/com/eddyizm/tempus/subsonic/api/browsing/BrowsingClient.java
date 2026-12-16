@@ -8,16 +8,20 @@ import com.eddyizm.tempus.subsonic.base.ApiResponse;
 import com.eddyizm.tempus.util.Preferences;
 
 import retrofit2.Call;
+import retrofit2.Retrofit;
 
 public class BrowsingClient {
     private static final String TAG = "BrowsingClient";
 
     private final Subsonic subsonic;
     private final BrowsingService browsingService;
+    private final BrowsingService similarityService;
 
     public BrowsingClient(Subsonic subsonic) {
         this.subsonic = subsonic;
-        this.browsingService = new RetrofitClient(subsonic).getRetrofit().create(BrowsingService.class);
+        Retrofit retrofit = new RetrofitClient(subsonic).getRetrofit();
+        this.browsingService = retrofit.create(BrowsingService.class);
+        this.similarityService = RetrofitClient.withSimilarityTimeouts(retrofit).create(BrowsingService.class);
     }
 
     public Call<ApiResponse> getMusicFolders() {
@@ -92,12 +96,12 @@ public class BrowsingClient {
 
     public Call<ApiResponse> getSimilarSongs(String id, int count) {
         Log.d(TAG, "getSimilarSongs()");
-        return browsingService.getSimilarSongs(subsonic.getParams(), id, count);
+        return similarityService.getSimilarSongs(subsonic.getParams(), id, count);
     }
 
     public Call<ApiResponse> getSimilarSongs2(String id, int limit) {
         Log.d(TAG, "getSimilarSongs2()");
-        return browsingService.getSimilarSongs2(subsonic.getParams(), id, limit);
+        return similarityService.getSimilarSongs2(subsonic.getParams(), id, limit);
     }
 
     public Call<ApiResponse> getTopSongs(String artist, int count) {

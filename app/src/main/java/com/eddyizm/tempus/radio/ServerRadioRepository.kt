@@ -365,7 +365,7 @@ class ServerRadioRepository @JvmOverloads constructor(
     /**
      * Cancellable, single-terminal-emission track-radio loader:
      * 1. Tries OpenSubsonic sonic similarity when available.
-     * 2. Falls back to `getSimilarSongs2(artistId)` when artistId is present, else `getSimilarSongs(trackId)`.
+     * 2. Falls back to `getSimilarSongs(trackId)` using the same seed track.
      * 3. Always finishes with [PlayResult.Ready] starting with [seed], using [fallbackTracks] if
      *    similar-track lookups return empty or fail (so playback still starts from the valid seed).
      */
@@ -390,7 +390,7 @@ class ServerRadioRepository @JvmOverloads constructor(
                 .enqueue(object : Callback<ApiResponse> {
                     override fun onResponse(call: Call<ApiResponse>, response: Response<ApiResponse>) {
                         if (handle.isCancelled) return
-                        completeWithMix(extractSimilarSongs(response, useV2 = false))
+                        completeWithMix(extractSimilarSongs(response))
                     }
 
                     override fun onFailure(call: Call<ApiResponse>, t: Throwable) {
@@ -398,32 +398,6 @@ class ServerRadioRepository @JvmOverloads constructor(
                         completeWithMix(emptyList())
                     }
                 })
-        }
-
-        fun fetchStandardMix() {
-            if (handle.isCancelled) return
-            val artistId = seed.artistId
-            if (!artistId.isNullOrEmpty()) {
-                handle.track(subsonic.browsingClient.getSimilarSongs2(artistId, count))
-                    .enqueue(object : Callback<ApiResponse> {
-                        override fun onResponse(call: Call<ApiResponse>, response: Response<ApiResponse>) {
-                            if (handle.isCancelled) return
-                            val songs = extractSimilarSongs(response, useV2 = true)
-                            if (songs.isNotEmpty()) {
-                                completeWithMix(songs)
-                            } else {
-                                fetchSimilarSongsFallback()
-                            }
-                        }
-
-                        override fun onFailure(call: Call<ApiResponse>, t: Throwable) {
-                            if (handle.isCancelled) return
-                            fetchSimilarSongsFallback()
-                        }
-                    })
-            } else {
-                fetchSimilarSongsFallback()
-            }
         }
 
         if (sonicSimilarityAvailable()) {
@@ -435,17 +409,17 @@ class ServerRadioRepository @JvmOverloads constructor(
                         if (songs.isNotEmpty()) {
                             completeWithMix(songs)
                         } else {
-                            fetchStandardMix()
+                            fetchSimilarSongsFallback()
                         }
                     }
 
                     override fun onFailure(call: Call<ApiResponse>, t: Throwable) {
                         if (handle.isCancelled) return
-                        fetchStandardMix()
+                        fetchSimilarSongsFallback()
                     }
                 })
         } else {
-            fetchStandardMix()
+            fetchSimilarSongsFallback()
         }
     }
 
@@ -455,11 +429,9 @@ class ServerRadioRepository @JvmOverloads constructor(
         return sub.status != ResponseStatus.FAILED && sub.error == null
     }
 
-    private fun extractSimilarSongs(response: Response<ApiResponse>, useV2: Boolean): List<Child> {
+    private fun extractSimilarSongs(response: Response<ApiResponse>): List<Child> {
         if (!isOkSubsonicResponse(response)) return emptyList()
-        val res: SubsonicResponse = response.body()?.subsonicResponse ?: return emptyList()
-        val songs = if (useV2) res.similarSongs2?.songs else res.similarSongs?.songs
-        return songs.orEmpty()
+        return response.body()?.subsonicResponse?.similarSongs?.songs.orEmpty()
     }
 
     private fun extractSonicSongs(response: Response<ApiResponse>, seedId: String): List<Child> {

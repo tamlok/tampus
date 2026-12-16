@@ -1,10 +1,10 @@
 package com.eddyizm.tempus.repository;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import androidx.arch.core.executor.testing.InstantTaskExecutorRule;
 import androidx.lifecycle.LiveData;
 
+import com.eddyizm.tempus.subsonic.RetrofitClient;
 import com.eddyizm.tempus.subsonic.Subsonic;
 import com.eddyizm.tempus.subsonic.api.browsing.BrowsingClient;
 import com.eddyizm.tempus.subsonic.api.open.OpenClient;
@@ -35,7 +36,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
+import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okio.Timeout;
 import okhttp3.MediaType;
@@ -43,6 +46,7 @@ import okhttp3.ResponseBody;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
+import retrofit2.Retrofit;
 
 public class SongRepositorySonicSimilarityTest {
 
@@ -60,6 +64,26 @@ public class SongRepositorySonicSimilarityTest {
         openClient = mock(OpenClient.class);
         when(subsonic.getBrowsingClient()).thenReturn(browsingClient);
         when(subsonic.getOpenClient()).thenReturn(openClient);
+    }
+
+    @Test
+    public void similarityTimeoutsAllowSlowResponsesWithoutChangingOrdinaryRequests() {
+        OkHttpClient base = new OkHttpClient.Builder()
+                .readTimeout(30, TimeUnit.SECONDS)
+                .callTimeout(2, TimeUnit.MINUTES)
+                .addInterceptor(chain -> chain.proceed(chain.request()))
+                .build();
+        Retrofit retrofit = new Retrofit.Builder().baseUrl("https://example.invalid/").client(base).build();
+        OkHttpClient similarity = (OkHttpClient) RetrofitClient.withSimilarityTimeouts(retrofit).callFactory();
+
+        assertEquals(90_000, similarity.readTimeoutMillis());
+        assertEquals(180_000, similarity.callTimeoutMillis());
+        assertEquals(base.connectTimeoutMillis(), similarity.connectTimeoutMillis());
+        assertEquals(base.writeTimeoutMillis(), similarity.writeTimeoutMillis());
+        assertSame(base.connectionPool(), similarity.connectionPool());
+        assertEquals(base.interceptors(), similarity.interceptors());
+        assertEquals(30_000, base.readTimeoutMillis());
+        assertEquals(120_000, base.callTimeoutMillis());
     }
 
     // --- extractSonicSimilarSongs tests ---
@@ -215,7 +239,7 @@ public class SongRepositorySonicSimilarityTest {
         );
 
         SongRepository repo = new SongRepository(() -> subsonic, () -> true);
-        LiveData<List<Child>> result = repo.getContinuousMix("seed", "artist-1", 2);
+        LiveData<List<Child>> result = repo.getContinuousMix("seed", 2);
 
         assertEquals(Arrays.asList("c1", "c2"), idsOf(result.getValue()));
         verify(browsingClient, never()).getSimilarSongs2(anyString(), anyInt());
@@ -223,37 +247,51 @@ public class SongRepositorySonicSimilarityTest {
     }
 
     @Test
-    public void continuousMixFallsBackToSimilarSongs2ThenSimilarSongs() {
+    public void continuousMixFallsBackToTheSameTrackOnSonicFailure() {
         when(openClient.getSonicSimilarTracks("seed", 10)).thenReturn(failureCall(new IOException("timeout")));
-        when(browsingClient.getSimilarSongs2("artist-1", 10)).thenReturn(
-                successCall(similarSongs2Response(Collections.emptyList()))
-        );
         when(browsingClient.getSimilarSongs("seed", 10)).thenReturn(
                 successCall(similarSongsResponse(Arrays.asList(track("fb1"), track("fb2"))))
         );
 
         SongRepository repo = new SongRepository(() -> subsonic, () -> true);
-        LiveData<List<Child>> result = repo.getContinuousMix("seed", "artist-1", 10);
+        LiveData<List<Child>> result = repo.getContinuousMix("seed", 10);
 
         assertEquals(Arrays.asList("fb1", "fb2"), idsOf(result.getValue()));
         verify(openClient).getSonicSimilarTracks("seed", 10);
-        verify(browsingClient).getSimilarSongs2("artist-1", 10);
+        verify(browsingClient, never()).getSimilarSongs2(anyString(), anyInt());
         verify(browsingClient).getSimilarSongs("seed", 10);
     }
 
     @Test
-    public void continuousMixSkipsSonicWhenUnavailableAndUsesSimilarSongs2() {
-        when(browsingClient.getSimilarSongs2("artist-1", 10)).thenReturn(
-                successCall(similarSongs2Response(Collections.singletonList(track("art-1"))))
+    public void continuousMixUsesTrackWhenSonicIsUnavailable() {
+        when(browsingClient.getSimilarSongs("seed", 10)).thenReturn(
+                successCall(similarSongsResponse(Collections.singletonList(track("similar"))))
         );
 
         SongRepository repo = new SongRepository(() -> subsonic, () -> false);
-        LiveData<List<Child>> result = repo.getContinuousMix("seed", "artist-1", 10);
+        LiveData<List<Child>> result = repo.getContinuousMix("seed", 10);
 
-        assertEquals(Collections.singletonList("art-1"), idsOf(result.getValue()));
+        assertEquals(Collections.singletonList("similar"), idsOf(result.getValue()));
         verify(openClient, never()).getSonicSimilarTracks(anyString(), anyInt());
-        verify(browsingClient).getSimilarSongs2(eq("artist-1"), eq(10));
-        verify(browsingClient, never()).getSimilarSongs(anyString(), anyInt());
+        verify(browsingClient, never()).getSimilarSongs2(anyString(), anyInt());
+    }
+
+    @Test
+    public void continuousMixEmitsEmptyWhenNeitherTrackLookupSucceeds() {
+        when(openClient.getSonicSimilarTracks("seed", 10)).thenReturn(
+                successCall(sonicResponse(ResponseStatus.OK, null, Collections.emptyList())));
+        when(browsingClient.getSimilarSongs("seed", 10)).thenReturn(failureCall(new IOException("timeout")));
+
+        SongRepository repo = new SongRepository(() -> subsonic, () -> true);
+        assertEquals(Collections.emptyList(), repo.getContinuousMix("seed", 10).getValue());
+        verify(browsingClient).getSimilarSongs("seed", 10);
+        verify(browsingClient, never()).getSimilarSongs2(anyString(), anyInt());
+    }
+
+    @Test
+    public void continuousMixEmitsEmptyWithoutASeed() {
+        SongRepository repo = new SongRepository(() -> subsonic, () -> true);
+        assertEquals(Collections.emptyList(), repo.getContinuousMix("", 10).getValue());
     }
 
     // --- Test builders ---

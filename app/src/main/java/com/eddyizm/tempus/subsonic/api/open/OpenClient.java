@@ -7,16 +7,20 @@ import com.eddyizm.tempus.subsonic.Subsonic;
 import com.eddyizm.tempus.subsonic.base.ApiResponse;
 
 import retrofit2.Call;
+import retrofit2.Retrofit;
 
 public class OpenClient {
     private static final String TAG = "OpenClient";
 
     private final Subsonic subsonic;
     private final OpenService openService;
+    private final OpenService similarityService;
 
     public OpenClient(Subsonic subsonic) {
         this.subsonic = subsonic;
-        this.openService = new RetrofitClient(subsonic).getRetrofit().create(OpenService.class);
+        Retrofit retrofit = new RetrofitClient(subsonic).getRetrofit();
+        this.openService = retrofit.create(OpenService.class);
+        this.similarityService = RetrofitClient.withSimilarityTimeouts(retrofit).create(OpenService.class);
     }
 
     public Call<ApiResponse> getLyricsBySongId(String id) {
@@ -26,6 +30,6 @@ public class OpenClient {
 
     public Call<ApiResponse> getSonicSimilarTracks(String id, int count) {
         Log.d(TAG, "getSonicSimilarTracks()");
-        return openService.getSonicSimilarTracks(subsonic.getParams(), id, Math.max(1, count));
+        return similarityService.getSonicSimilarTracks(subsonic.getParams(), id, Math.max(1, count));
     }
 }

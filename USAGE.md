@@ -211,7 +211,7 @@ Tap the artwork to show four buttons over it, and tap again to hide them.
 
 1. Downloads the track.
 2. Adds the track to a playlist.
-3. Adds this track again, followed by songs similar to it, right after the current track (Instant Mix). It uses [getSimilarSongs](https://opensubsonic.netlify.app/docs/endpoints/getsimilarsongs/) of the OpenSubsonic API, so which songs you get depends on your server. For example, Navidrome gets 15 similar artists from Last.fm, then 20 top songs from each.
+3. Starts an Instant Mix based on the current track. Track mixes and Continuous Play use `getSonicSimilarTracks` when available, then fall back to [getSimilarSongs](https://opensubsonic.netlify.app/docs/endpoints/getsimilarsongs/) with the same track ID. When playback resumes on the last song, Continuous Play uses that song as the seed. Artist variety depends on the server.
 4. Opens the lyrics.
 
 Below the playback controls is a row of three buttons.

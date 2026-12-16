@@ -62,6 +62,16 @@ class RetrofitClient(subsonic: Subsonic) {
     companion object {
         /** Syntactically valid but unreachable; used only when no usable server URL is configured. */
         private const val PLACEHOLDER_BASE_URL = "https://localhost/rest/"
+
+        // Similarity searches can take longer than ordinary browsing on large libraries.
+        @JvmStatic
+        fun withSimilarityTimeouts(base: Retrofit): Retrofit {
+            val client = (base.callFactory() as OkHttpClient).newBuilder()
+                .readTimeout(90, TimeUnit.SECONDS)
+                .callTimeout(3, TimeUnit.MINUTES)
+                .build()
+            return base.newBuilder().client(client).build()
+        }
     }
 
     private fun getOkHttpClient(): OkHttpClient {
