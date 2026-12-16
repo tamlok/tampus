@@ -1,5 +1,8 @@
 # Changelog
 
+## [Unreleased]
+* fix(playlist): keep Play and Shuffle above the mini player in landscape
+
 ## [1.1.0](https://github.com/tamlok/tampus/releases/tag/v1.1.0) (2026-12-15)
 ## What's Changed
 * feat(media): support Play, Pause, and Play/Pause keys while tampus is in the foreground

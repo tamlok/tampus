@@ -380,6 +380,8 @@ Connections use mutual TLS, and each phone is approved by hand. There is no unen
 
 ## Playlist Management
 
+In landscape, use **Play** or **Shuffle** below the playlist details on the left. The track list scrolls independently on the right.
+
 ### Editing a playlist
 
 Open a playlist and pick Edit playlist from its menu to rename it, drag tracks into a new order, or remove tracks. Saving writes the list exactly as it stands on screen, so a removal or a reorder takes effect on the server instead of being added on top of the tracks already there.

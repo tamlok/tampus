@@ -2,7 +2,6 @@ package com.eddyizm.tempus.ui.fragment;
 
 import android.content.ComponentName;
 import android.content.Context;
-import android.content.res.Configuration;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.LayoutInflater;
@@ -346,9 +345,23 @@ public class PlaylistPageFragment extends Fragment implements ClickCallback {
 
         Objects.requireNonNull(bind.animToolbar.getOverflowIcon()).setTint(requireContext().getResources().getColor(R.color.titleTextColor, null));
 
-        if (getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        if (bind.playlistDetailsPane != null) {
+            applyLandscapePlayerInsets(bind.playlistDetailsPane);
             setupLandscapeArtworkAutoHide();
         }
+    }
+
+    static void applyLandscapePlayerInsets(View pane) {
+        int minPadding = pane.getPaddingBottom();
+        int peekHeight = pane.getResources().getDimensionPixelSize(R.dimen.bottom_sheet_peek_height);
+        ViewCompat.setOnApplyWindowInsetsListener(pane, (view, insets) -> {
+            int bottom = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.mandatorySystemGestures()).bottom;
+            view.setPadding(view.getPaddingLeft(), view.getPaddingTop(), view.getPaddingRight(),
+                    Math.max(minPadding, peekHeight + bottom));
+            return insets;
+        });
+        pane.post(pane::requestApplyInsets);
     }
 
     private void setupLandscapeArtworkAutoHide() {
