@@ -1,8 +1,12 @@
 # Changelog
 
-## [Unreleased]
+## [1.2.0](https://github.com/tamlok/tampus/releases/tag/v1.2.0) (2026-12-17)
+## What's Changed
+* feat(settings): add 10 GiB and 20 GiB streaming cache limits
+* fix(player): prevent taps on empty space in the expanded player from activating controls behind it
 * fix(playback): keep Continuous Play and track-seeded Server Radio recommendations based on the song, not its artist, and allow more time for similarity searches
 * fix(playlist): keep Play and Shuffle above the mini player in landscape
+* build: publish only the standard and Google-free APKs, now named `tampus.apk` and `tampus-degoogled.apk`
 
 ## [1.1.0](https://github.com/tamlok/tampus/releases/tag/v1.1.0) (2026-12-15)
 ## What's Changed
