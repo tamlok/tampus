@@ -200,6 +200,8 @@ No extra config is needed—Tempus adjusts based on the connected backend.
 
 ### Now Playing Screen
 
+Tapping empty space in the expanded player does nothing. It won’t activate controls on the screen behind it.
+
 Swipe the artwork left or right to play the next or previous track in the queue. Radio stations have one cover and do not swipe.
 
 Tap the artwork to show four buttons over it, and tap again to hide them.
