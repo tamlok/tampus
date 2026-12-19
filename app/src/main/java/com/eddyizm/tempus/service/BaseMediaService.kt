@@ -103,6 +103,16 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     // posts the player calls back to this handler; if the service is destroyed mid map (the app
     // swiped away during launch), that post must not touch the now released player.
     @Volatile private var serviceDestroyed = false
+    private val networkErrorPlaybackRecovery by lazy {
+        NetworkErrorPlaybackRecovery(
+            context = this,
+            localPlayerProvider = { if (::exoplayer.isInitialized) exoplayer else null },
+            activePlayerProvider = { if (::mediaLibrarySession.isInitialized) mediaLibrarySession.player else null },
+            isServiceDestroyed = { serviceDestroyed },
+            isStoppedSinceError = { stoppedSinceError },
+            mainHandler = widgetUpdateHandler,
+        )
+    }
     private var lastResumeSaveAt = 0L
     private var finishedMediaId: String? = null
     private val widgetUpdateRunnable = object : Runnable {
@@ -295,20 +305,34 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
         // Map off the main thread: mapMediaItems does a blocking lookup per song, so a
         // large saved queue froze the UI on launch (#600).
+        val restoreStartToken = AutoPlayOnStartController.currentPendingToken()
         Thread {
-            while (ConnectionUtil.pingsOutstanding()) {
-                if (serviceDestroyed) return@Thread
-                Thread.sleep(25)
+            // Do not block cold-start queue restore on pings when offline, and bound the wait
+            // when connected so a stalled/blackholed network cannot delay playback indefinitely.
+            if (CacheUtil.isConnected()) {
+                val deadline = SystemClock.elapsedRealtime() + RESTORE_PING_WAIT_MAX_MS
+                while (ConnectionUtil.pingsOutstanding() && SystemClock.elapsedRealtime() < deadline) {
+                    if (serviceDestroyed) {
+                        widgetUpdateHandler.post { AutoPlayOnStartController.onServiceQueueRestoreTerminal("service destroyed", restoreStartToken) }
+                        return@Thread
+                    }
+                    Thread.sleep(25)
+                }
             }
 
             val addressWhenMapped = Preferences.getInUseServerAddress()
             val queueRepository = QueueRepository()
             val storedQueue = queueRepository.media
-            if (storedQueue.isNullOrEmpty()) return@Thread
+            if (storedQueue.isNullOrEmpty()) {
+                widgetUpdateHandler.post { AutoPlayOnStartController.onServiceQueueRestoreTerminal("empty saved queue", restoreStartToken) }
+                return@Thread
+            }
 
             val mediaItems = MappingUtil.mapMediaItems(storedQueue)
-            if (mediaItems.isEmpty()) return@Thread
-
+            if (mediaItems.isEmpty()) {
+                widgetUpdateHandler.post { AutoPlayOnStartController.onServiceQueueRestoreTerminal("no mappable saved items", restoreStartToken) }
+                return@Thread
+            }
             val lastPlayed = try {
                 queueRepository.lastPlayedMedia
             } catch (_: Exception) {
@@ -329,13 +353,18 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             widgetUpdateHandler.post {
                 // onDestroy may have released the player while this queue was still mapping, and
                 // the mediaItemCount check below cannot detect a released player, so bail first.
-                if (serviceDestroyed) return@post
-                if (player.mediaItemCount > 0) return@post
-                if (addressWhenMapped != Preferences.getInUseServerAddress()) {
-                    restorePlayerFromQueue(player)
+                if (serviceDestroyed) {
+                    AutoPlayOnStartController.onServiceQueueRestoreTerminal("service destroyed", restoreStartToken)
                     return@post
                 }
-                val savedShuffleOrder = if (player is ExoPlayer && player.shuffleModeEnabled) {
+                // Revalidate active session player in case Cast/UPnP replaced it during async mapping.
+                val targetPlayer = if (::mediaLibrarySession.isInitialized) mediaLibrarySession.player else player
+                if (targetPlayer.mediaItemCount > 0) return@post
+                if (addressWhenMapped != Preferences.getInUseServerAddress()) {
+                    restorePlayerFromQueue(targetPlayer)
+                    return@post
+                }
+                val savedShuffleOrder = if (targetPlayer is ExoPlayer && targetPlayer.shuffleModeEnabled) {
                     ShuffleOrderPersistence.parseAndValidate(
                         Preferences.getQueueShuffleOrderRaw(),
                         mediaItems.size
@@ -345,15 +374,16 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 }
                 isRestoringQueue = true
                 try {
-                    player.setMediaItems(mediaItems, lastIndex, lastPosition)
-                    if (player is ExoPlayer && savedShuffleOrder != null) {
-                        player.shuffleOrder = DefaultShuffleOrder(savedShuffleOrder, Random.nextLong())
+                    targetPlayer.setMediaItems(mediaItems, lastIndex, lastPosition)
+                    if (targetPlayer is ExoPlayer && savedShuffleOrder != null) {
+                        targetPlayer.shuffleOrder = DefaultShuffleOrder(savedShuffleOrder, Random.nextLong())
                     }
-                    player.prepare()
+                    targetPlayer.prepare()
                 } finally {
                     isRestoringQueue = false
                 }
-                updateWidget(player)
+                AutoPlayOnStartController.consumeOnServiceQueueRestored(targetPlayer)
+                updateWidget(targetPlayer)
             }
         }.start()
     }
@@ -383,18 +413,24 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 // failure (bad URL, auth) can't spin in an endless prepare loop.
                 Log.w(TAG, "onPlayerError: ${error.errorCodeName}", error)
 
-                val recoverable = when (error.errorCode) {
-                    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
-                    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT,
-                    PlaybackException.ERROR_CODE_IO_UNSPECIFIED -> true
-                    else -> false
-                }
+                val currentUri = player.currentMediaItem?.localConfiguration?.uri
+                    ?: player.currentMediaItem?.requestMetadata?.mediaUri
+                val recoverable = NetworkErrorPlaybackRecovery.isTransientNetworkError(error, currentUri)
                 val now = android.os.SystemClock.elapsedRealtime()
-                restartableUntilMs = now + restartAfterErrorWindowMs
-                if (!recoverable) return
-                networkCallback.recheckAfterPlayerError()
+                if (recoverable) {
+                    restartableUntilMs = now + restartAfterErrorWindowMs
+                    networkCallback.recheckAfterPlayerError()
+                } else {
+                    restartableUntilMs = 0L
+                }
 
-                if (!stoppedSinceError && now - lastPlayerErrorRecoveryMs >= playerErrorRecoveryThrottleMs) {
+                if (networkErrorPlaybackRecovery.onPlayerError(player, error)) {
+                    return
+                }
+
+                if (!recoverable) return
+
+                if (!stoppedSinceError && player.playWhenReady && now - lastPlayerErrorRecoveryMs >= playerErrorRecoveryThrottleMs) {
                     lastPlayerErrorRecoveryMs = now
                     player.prepare()
                 }
@@ -403,6 +439,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 Log.d(TAG, "onMediaItemTransition" + player.currentMediaItemIndex)
                 if (mediaItem == null) return
+                networkErrorPlaybackRecovery.onQueueOrTrackChanged(mediaItem.mediaId, player.currentMediaItemIndex)
                 if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO ||
                     reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK) {
                     scheduleQueueSync()
@@ -472,6 +509,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             override fun onTimelineChanged(timeline: Timeline, reason: Int) {
                 Log.d(TAG, "onTimelineChanged reason=$reason")
                 tryApplyPlayNextFixup()
+                networkErrorPlaybackRecovery.onTimelineChanged(player)
                 persistShuffleOrder(player)
                 try {
                     ReplayGainUtil.prefetchQueueGains(player)
@@ -618,6 +656,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 Log.d(TAG, "onIsPlayingChanged " + player.currentMediaItemIndex + " isPlaying=" + isPlaying)
                 if (isPlaying) {
+                    networkErrorPlaybackRecovery.onPlaybackReadyOrPlaying()
                     val firstPlayAfterRestore = !hasPlayedSinceRestore
                     hasPlayedSinceRestore = true
                     finishedMediaId = null
@@ -663,6 +702,9 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 Log.d(TAG, "onPlaybackStateChanged")
                 super.onPlaybackStateChanged(playbackState)
                 if (playbackState != Player.STATE_IDLE) stoppedSinceError = false
+                if (playbackState == Player.STATE_READY) {
+                    networkErrorPlaybackRecovery.onPlaybackReadyOrPlaying()
+                }
                 if (!player.hasNextMediaItem() && playbackState == Player.STATE_ENDED) {
                     if (player.mediaMetadata.extras?.getString("type") == Constants.MEDIA_TYPE_MUSIC) {
                         MediaManager.scrobble(player.currentMediaItem, true)
@@ -674,6 +716,10 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                     finishedMediaId = player.currentMediaItem?.mediaId
                 }
                 updateWidget(player)
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                networkErrorPlaybackRecovery.onPlayWhenReadyChanged(playWhenReady)
             }
 
             override fun onPositionDiscontinuity(
@@ -885,6 +931,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
     fun setPlayer(oldPlayer: Player?, newPlayer: Player) {
         if (oldPlayer === newPlayer) return
+        networkErrorPlaybackRecovery.onPlayerSwitched()
         if (oldPlayer != null) {
             val currentQueue = getQueueFromPlayer(oldPlayer)
             val currentIndex = oldPlayer.currentMediaItemIndex
@@ -996,6 +1043,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         playerInitHook()
         initializeEqualizer()
         initializeNetworkListener()
+        ConnectionUtil.onConnectivityResolved = { networkErrorPlaybackRecovery.onConnectivityAvailable() }
         applyUpnpSwitch()
         App.getInstance().preferences.registerOnSharedPreferenceChangeListener(upnpSwitchListener)
         restorePlayerFromQueue(mediaLibrarySession.player)
@@ -1023,6 +1071,8 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             persistShuffleOrder(mediaLibrarySession.player)
         }
         serviceDestroyed = true
+        ConnectionUtil.onConnectivityResolved = null
+        networkErrorPlaybackRecovery.onDestroy()
         // Process scoped, so it outlives the service unless it is cleared here.
         MediaServiceExtensionRegistry.handler = null
         FavoriteRegistry.onChange = null
@@ -1477,22 +1527,42 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         }
 
         private fun restartIfFailed() {
+            if (networkErrorPlaybackRecovery.hasActiveEpisode()) return
             lastPlayerErrorRecoveryMs = 0L
 
             val player = mediaLibrarySession.player
-            if (player === exoplayer && player.playbackState == Player.STATE_IDLE && player.playerError != null && !stoppedSinceError) {
+            if (player === exoplayer && player.playbackState == Player.STATE_IDLE && player.playerError != null && !stoppedSinceError && player.playWhenReady) {
                 if (SystemClock.elapsedRealtime() < restartableUntilMs) player.prepare()
                 else Log.d(TAG, "Player error is too old to restart")
             }
+        }
+
+        @Volatile
+        private var lastHadInternet = CacheUtil.isConnected()
+
+        override fun onAvailable(network: Network) {
+            lastHadInternet = true
+            networkErrorPlaybackRecovery.onConnectivityAvailable()
+        }
+
+        override fun onLost(network: Network) {
+            lastHadInternet = CacheUtil.isConnected()
         }
 
         override fun onCapabilitiesChanged(
             network: Network,
             networkCapabilities: NetworkCapabilities
         ) {
+            val hasInternet = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             val transport = MusicUtil.transportOf(networkCapabilities)
             val transportChanged = transport != lastTransport
-            if (network == lastNetwork && !transportChanged) return
+            val networkChanged = network != lastNetwork
+            val internetRestored = hasInternet && (!lastHadInternet || networkChanged || transportChanged)
+            lastHadInternet = hasInternet
+            if (internetRestored) {
+                networkErrorPlaybackRecovery.onConnectivityAvailable()
+            }
+            if (!networkChanged && !transportChanged) return
             lastNetwork = network
             lastTransport = transport
 
@@ -1534,3 +1604,4 @@ private const val WIDGET_COVER_RETRY_MS = 10_000L
 // force-close or stop mid-playback still lands within a few seconds of where you were.
 private const val RESUME_SAVE_INTERVAL_MS = 15000L
 private const val RADIO_HEADER_CHECK_INTERVAL_SECONDS = 30L // Reduced frequency - only fallback when ICY fails
+private const val RESTORE_PING_WAIT_MAX_MS = 1_500L

@@ -11,7 +11,20 @@ import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 
+import org.junit.After
+import org.junit.Assert.assertTrue
+import org.junit.Before
 class AutoPlayOnStartControllerTest {
+
+    @Before
+    fun setUp() {
+        AutoPlayOnStartController.resetCoordinatorForTest()
+    }
+
+    @After
+    fun tearDown() {
+        AutoPlayOnStartController.resetCoordinatorForTest()
+    }
 
     private fun mockPlayer(
         mediaItemCount: Int = 0,
@@ -220,5 +233,106 @@ class AutoPlayOnStartControllerTest {
         // Reconnect on returning from background does not auto-play.
         controller.onBrowserConnected(player) { true }
         verify(player, never()).play()
+    }
+
+    @Test
+    fun whenActivityStopsBeforeRestoreCompletes_serviceConsumesRequestExactlyOnce() {
+        val browserPlayer = mockPlayer(mediaItemCount = 0, playbackState = Player.STATE_IDLE)
+        val servicePlayer = mockPlayer(mediaItemCount = 3, playbackState = Player.STATE_BUFFERING, playWhenReady = false)
+        val controller = AutoPlayOnStartController(isAutoPlayEnabled = { true })
+        controller.arm()
+        controller.onBrowserConnected(browserPlayer) { true }
+
+        // Activity stops (e.g. screen locks) while service is still restoring queue asynchronously.
+        controller.onActivityStop()
+
+        // Service finishes queue restoration and consumes the pending cold-start request.
+        assertTrue(AutoPlayOnStartController.consumeOnServiceQueueRestored(servicePlayer))
+        verify(servicePlayer, times(1)).play()
+
+        // Reconnecting browser later or second service restore must NOT play again.
+        assertFalse(AutoPlayOnStartController.consumeOnServiceQueueRestored(servicePlayer))
+        `when`(browserPlayer.mediaItemCount).thenReturn(3)
+        controller.onBrowserConnected(browserPlayer) { true }
+        verify(browserPlayer, never()).play()
+    }
+
+    @Test
+    fun whenServiceQueueRestoreEndsEmpty_terminalClearPreventsLaterUnrelatedAutoPlay() {
+        val controller = AutoPlayOnStartController(isAutoPlayEnabled = { true })
+        controller.arm()
+        val token = AutoPlayOnStartController.currentPendingToken()
+
+        // Service finds no saved queue -> clears pending request terminally.
+        AutoPlayOnStartController.onServiceQueueRestoreTerminal("empty saved queue", token)
+
+        // Later unrelated service/browser connection with items must not auto-play.
+        val laterPlayer = mockPlayer(mediaItemCount = 2, playbackState = Player.STATE_READY)
+        assertFalse(AutoPlayOnStartController.consumeOnServiceQueueRestored(laterPlayer))
+        verify(laterPlayer, never()).play()
+    }
+
+    @Test
+    fun whenRequestExpiresBeforeRestore_serviceDoesNotAutoPlay() {
+        var now = 1_000L
+        AutoPlayOnStartController.setClockForTest { now }
+        val controller = AutoPlayOnStartController(isAutoPlayEnabled = { true })
+        controller.arm()
+
+        now += AutoPlayOnStartController.REQUEST_TTL_MS + 1L
+
+        val servicePlayer = mockPlayer(mediaItemCount = 2, playbackState = Player.STATE_READY)
+        assertFalse(AutoPlayOnStartController.consumeOnServiceQueueRestored(servicePlayer))
+        verify(servicePlayer, never()).play()
+    }
+
+    @Test
+    fun staleServiceRestoreTerminalCallbackDoesNotCancelNewerRequest() {
+        val controllerA = AutoPlayOnStartController(isAutoPlayEnabled = { true })
+        controllerA.arm()
+        val tokenA = AutoPlayOnStartController.currentPendingToken()
+
+        // A newer launch arms request B before request A's delayed terminal callback fires.
+        val controllerB = AutoPlayOnStartController(isAutoPlayEnabled = { true })
+        controllerB.arm()
+
+        AutoPlayOnStartController.onServiceQueueRestoreTerminal("old service destroyed", tokenA)
+
+        // Request B must still be consumable.
+        val servicePlayer = mockPlayer(mediaItemCount = 2, playbackState = Player.STATE_READY)
+        assertTrue(AutoPlayOnStartController.consumeOnServiceQueueRestored(servicePlayer))
+        verify(servicePlayer, times(1)).play()
+    }
+
+    @Test
+    fun unarmedRestoreTerminalZeroTokenDoesNotCancelSubsequentlyArmedRequest() {
+        // Restore started before any startup request was armed -> captured token 0.
+        val unarmedToken = AutoPlayOnStartController.currentPendingToken()
+        assertEquals(0L, unarmedToken)
+
+        // New launch arms a startup request before the old restore posts its terminal callback.
+        val controller = AutoPlayOnStartController(isAutoPlayEnabled = { true })
+        controller.arm()
+
+        AutoPlayOnStartController.onServiceQueueRestoreTerminal("old unarmed restore empty", unarmedToken)
+
+        val servicePlayer = mockPlayer(mediaItemCount = 2, playbackState = Player.STATE_READY)
+        assertTrue(AutoPlayOnStartController.consumeOnServiceQueueRestored(servicePlayer))
+        verify(servicePlayer, times(1)).play()
+    }
+
+    @Test
+    fun explicitPlaybackIntentOnRecreatedActivityCancelsPreviousActivityPendingRequest() {
+        val controllerA = AutoPlayOnStartController(isAutoPlayEnabled = { true })
+        controllerA.arm()
+        controllerA.onActivityStop()
+
+        // Activity recreated with a fresh unarmed controller receiving an explicit download playback intent.
+        val controllerB = AutoPlayOnStartController(isAutoPlayEnabled = { true })
+        controllerB.cancelForExplicitPlayback()
+
+        val servicePlayer = mockPlayer(mediaItemCount = 3, playbackState = Player.STATE_READY)
+        assertFalse(AutoPlayOnStartController.consumeOnServiceQueueRestored(servicePlayer))
+        verify(servicePlayer, never()).play()
     }
 }

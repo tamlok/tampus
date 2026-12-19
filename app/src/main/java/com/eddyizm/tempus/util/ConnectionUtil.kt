@@ -20,6 +20,10 @@ object ConnectionUtil {
     @Volatile
     private var pingDeferredUntil = 0L
 
+    @Volatile
+    @JvmField
+    var onConnectivityResolved: (() -> Unit)? = null
+
     @JvmStatic
     fun deferPing() {
         pingDeferredUntil = Long.MAX_VALUE
@@ -49,6 +53,11 @@ object ConnectionUtil {
     @JvmStatic
     fun markPingAnswered() {
         pingsInFlight.updateAndGet { if (it > 0) it - 1 else 0 }
+    }
+
+    @JvmStatic
+    fun markPingSucceeded() {
+        onConnectivityResolved?.invoke()
     }
 
     @JvmStatic
@@ -96,5 +105,6 @@ object ConnectionUtil {
     fun useServerAddress(address: String?) {
         Preferences.setInUseServerAddress(address)
         App.refreshSubsonicClient()
+        onConnectivityResolved?.invoke()
     }
 }

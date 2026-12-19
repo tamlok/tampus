@@ -181,7 +181,7 @@ public class MainActivity extends BaseActivity {
 
         maybeSchedulePlaybackIntent(getIntent());
         if (savedInstanceState == null && isUserAuthenticated() && pendingDownloadPlaybackIntent == null) {
-            autoPlayOnStartController.arm();
+            autoPlayOnStartController.arm(this);
         }
         setupLoginActivity(savedInstanceState);
     }
@@ -205,7 +205,7 @@ public class MainActivity extends BaseActivity {
 
     @Override
     protected void onStop() {
-        autoPlayOnStartController.cancel();
+        autoPlayOnStartController.onActivityStop();
         outstandingProbe = null;
         super.onStop();
     }
@@ -654,6 +654,7 @@ public class MainActivity extends BaseActivity {
                     }
                 } else {
                     ConnectionUtil.markPingAnswered();
+                    ConnectionUtil.markPingSucceeded();
                     Preferences.setOpenSubsonic(subsonicResponse.getOpenSubsonic() != null && subsonicResponse.getOpenSubsonic());
                 }
             });
@@ -672,6 +673,7 @@ public class MainActivity extends BaseActivity {
                             showServerUnreachableDialog();
                         }
                     } else {
+                        ConnectionUtil.markPingSucceeded();
                         Preferences.setOpenSubsonic(subsonicResponse.getOpenSubsonic() != null && subsonicResponse.getOpenSubsonic());
                     }
                 });
@@ -777,7 +779,7 @@ public class MainActivity extends BaseActivity {
         if (Constants.ACTION_PLAY_EXTERNAL_DOWNLOAD.equals(intent.getAction())
                 || intent.hasExtra(Constants.EXTRA_DOWNLOAD_URI)) {
             pendingDownloadPlaybackIntent = new Intent(intent);
-            autoPlayOnStartController.cancel();
+            autoPlayOnStartController.cancelForExplicitPlayback();
         }
         handleAssetLinkIntent(intent);
     }

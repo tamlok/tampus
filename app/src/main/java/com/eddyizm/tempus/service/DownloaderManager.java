@@ -78,6 +78,11 @@ public class DownloaderManager {
         return download != null && download.state != Download.STATE_FAILED;
     }
 
+    public boolean isDownloadCompleted(String mediaId) {
+        @Nullable Download download = downloads.get(mediaId);
+        return download != null && download.state == Download.STATE_COMPLETED;
+    }
+
     public boolean isDownloaded(MediaItem mediaItem) {
         return isDownloaded(mediaItem.mediaId);
     }
