@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.2.1](https://github.com/tamlok/tampus/releases/tag/v1.2.1) (2026-12-20)
+## What's Changed
+* fix(playback): make auto play on start resilient to temporary network outages, use cached audio variants offline, skip to cached/downloaded tracks on network errors, and auto-resume when connectivity returns
+
 ## [1.2.0](https://github.com/tamlok/tampus/releases/tag/v1.2.0) (2026-12-17)
 ## What's Changed
 * feat(settings): add 10 GiB and 20 GiB streaming cache limits
