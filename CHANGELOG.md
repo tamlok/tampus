@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.3.0](https://github.com/tamlok/tampus/releases/tag/v1.3.0) (2026-12-23)
+## What's Changed
+* feat(debug): add Debugging settings toggle to record redacted app logs locally and save them to a user-chosen folder, plus auto-play diagnostic logging
+
 ## [1.2.1](https://github.com/tamlok/tampus/releases/tag/v1.2.1) (2026-12-20)
 ## What's Changed
 * fix(playback): make auto play on start resilient to temporary network outages, use cached audio variants offline, skip to cached/downloaded tracks on network errors, and auto-resume when connectivity returns
