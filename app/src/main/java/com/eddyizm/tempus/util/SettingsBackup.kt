@@ -43,6 +43,7 @@ object SettingsBackup {
         "active_music_folder_id",
         "streaming_cache_storage",
         "download_storage",
+        "debug_logging_enabled",
     )
 
     // What the theme screen writes: "DYNAMIC", or a color from its swatches or picker.

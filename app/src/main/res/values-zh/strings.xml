@@ -582,4 +582,12 @@
     <string name="home_favorite_songs_load_failed">无法加载收藏的歌曲</string>
     <string name="settings_auto_play_on_start_summary">应用启动时自动恢复播放已保存的队列</string>
     <string name="settings_auto_play_on_start_title">启动时自动播放</string>
+    <string name="settings_debug_category_title">调试</string>
+    <string name="settings_debug_logging_title">记录调试日志</string>
+    <string name="settings_debug_logging_summary">在本地记录应用日志以协助排查播放问题</string>
+    <string name="settings_save_debug_logs_title">保存调试日志到文件夹</string>
+    <string name="settings_save_debug_logs_summary">将已记录的日志导出到所选文件夹</string>
+    <string name="settings_save_debug_logs_success">已保存日志：%1$s</string>
+    <string name="settings_save_debug_logs_failed">无法保存调试日志：%1$s</string>
+    <string name="settings_save_debug_logs_empty">尚未记录调试日志，请先开启日志记录。</string>
 </resources>

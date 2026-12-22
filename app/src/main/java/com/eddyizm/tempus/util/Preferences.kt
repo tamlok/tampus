@@ -105,6 +105,7 @@ object Preferences {
     private const val NUMBER_TRACKS_KEEP_IN_QUEUE = "number_tracks_keep_in_queue"
     private const val FALLBACK_TO_RANDOM_TRACKS = "fallback_to_random_tracks"
     private const val AUTO_PLAY_ON_START = "auto_play_on_start"
+    private const val DEBUG_LOGGING_ENABLED = "debug_logging_enabled"
     private const val LAST_INSTANT_MIX = "last_instant_mix"
     private const val ALLOW_PLAYLIST_DUPLICATES = "allow_playlist_duplicates"
     private const val HOME_SORT_PLAYLISTS = "home_sort_playlists"
@@ -1046,6 +1047,11 @@ object Preferences {
     @JvmStatic
     fun isAutoPlayOnStartEnabled(): Boolean {
         return App.getInstance().preferences.getBoolean(AUTO_PLAY_ON_START, false)
+    }
+
+    @JvmStatic
+    fun isDebugLoggingEnabled(): Boolean {
+        return App.getInstance().preferences.getBoolean(DEBUG_LOGGING_ENABLED, false)
     }
 
     @JvmStatic

@@ -98,6 +98,7 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
     private MainViewModel mainViewModel;
 
     private ActivityResultLauncher<Intent> directoryPickerLauncher;
+    private ActivityResultLauncher<Intent> debugLogFolderPickerLauncher;
 
     private MediaService.LocalBinder mediaServiceBinder;
     private boolean isServiceBound = false;
@@ -168,6 +169,33 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
                         }
                     }
                 });
+
+        debugLogFolderPickerLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() != Activity.RESULT_OK) return;
+                    Intent data = result.getData();
+                    Uri treeUri = data != null ? data.getData() : null;
+                    if (treeUri == null) return;
+                    Context appContext = requireContext().getApplicationContext();
+                    com.eddyizm.tempus.util.DebugLogRecorder.exportToFolderAsync(appContext, treeUri, exportResult -> {
+                        if (exportResult.getSuccess()) {
+                            Toast.makeText(
+                                    appContext,
+                                    appContext.getString(R.string.settings_save_debug_logs_success, exportResult.getFileName()),
+                                    Toast.LENGTH_LONG
+                            ).show();
+                        } else {
+                            String msg = exportResult.getErrorMessage() != null ? exportResult.getErrorMessage() : "";
+                            Toast.makeText(
+                                    appContext,
+                                    appContext.getString(R.string.settings_save_debug_logs_failed, msg),
+                                    Toast.LENGTH_LONG
+                            ).show();
+                        }
+                        return kotlin.Unit.INSTANCE;
+                    });
+                });
     }
 
     @Override
@@ -232,6 +260,7 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
         actionEqualizerSelector();
         actionParametricEqImport();
         actionReplayGainPreamp();
+        actionDebugLogging();
 
         applyAccordionState();
     }
@@ -929,6 +958,37 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
                             | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
                     directoryPickerLauncher.launch(intent);
                 }
+                return true;
+            });
+        }
+    }
+
+    private void actionDebugLogging() {
+        SwitchPreference toggle = findPreference("debug_logging_enabled");
+        if (toggle != null) {
+            toggle.setOnPreferenceChangeListener((preference, newValue) -> {
+                boolean enabled = Boolean.TRUE.equals(newValue);
+                Context appContext = requireContext().getApplicationContext();
+                if (enabled) {
+                    com.eddyizm.tempus.util.DebugLogRecorder.start(appContext);
+                } else {
+                    com.eddyizm.tempus.util.DebugLogRecorder.stop();
+                }
+                return true;
+            });
+        }
+
+        Preference savePref = findPreference("save_debug_logs");
+        if (savePref != null) {
+            savePref.setOnPreferenceClickListener(preference -> {
+                Context appContext = requireContext().getApplicationContext();
+                if (!com.eddyizm.tempus.util.DebugLogRecorder.hasLogs(appContext)) {
+                    Toast.makeText(appContext, R.string.settings_save_debug_logs_empty, Toast.LENGTH_SHORT).show();
+                    return true;
+                }
+                Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                debugLogFolderPickerLauncher.launch(intent);
                 return true;
             });
         }

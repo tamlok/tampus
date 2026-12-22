@@ -17,6 +17,7 @@ import com.eddyizm.tempus.subsonic.SubsonicPreferences;
 import com.eddyizm.tempus.ui.crash.CrashActivity;
 import com.eddyizm.tempus.util.ClientCertManager;
 import com.eddyizm.tempus.util.Preferences;
+import com.eddyizm.tempus.util.DebugLogRecorder;
 
 import cat.ereza.customactivityoncrash.config.CaocConfig;
 
@@ -57,6 +58,7 @@ public class App extends Application {
         preferences = PreferenceManager.getDefaultSharedPreferences(context);
 
         ClientCertManager.setupSslSocketFactory(context);
+        DebugLogRecorder.startIfEnabled(context);
     }
 
     public static App getInstance() {

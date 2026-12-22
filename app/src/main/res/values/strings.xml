@@ -510,6 +510,14 @@
     <string name="settings_fallback_to_random_tracks_title">Fallback to random tracks</string>
     <string name="settings_auto_play_on_start_summary">Automatically resume playback of the saved queue when the app starts</string>
     <string name="settings_auto_play_on_start_title">Auto play on start</string>
+    <string name="settings_debug_category_title">Debugging</string>
+    <string name="settings_debug_logging_title">Record debug logs</string>
+    <string name="settings_debug_logging_summary">Record app logs locally to help diagnose playback issues</string>
+    <string name="settings_save_debug_logs_title">Save debug logs to folder</string>
+    <string name="settings_save_debug_logs_summary">Export recorded logs to a folder you choose</string>
+    <string name="settings_save_debug_logs_success">Saved logs to %1$s</string>
+    <string name="settings_save_debug_logs_failed">Could not save debug logs: %1$s</string>
+    <string name="settings_save_debug_logs_empty">No debug logs recorded yet. Enable recording first.</string>
     <string name="settings_covers_cache">Size of artwork cache</string>
     <string name="settings_data_saving_mode_summary">In order to reduce data consumption, avoid downloading covers.</string>
     <string name="settings_data_saving_mode_title">Limit mobile data usage</string>

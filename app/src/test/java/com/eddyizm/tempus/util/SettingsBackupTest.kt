@@ -60,7 +60,7 @@ class SettingsBackupTest {
     @Test
     fun leavesOutDeviceSpecificAndNonSettingKeys() {
         for (key in listOf("active_music_folder_id", "streaming_cache_storage", "download_storage",
-                "settings_export", "password", "token")) {
+                "debug_logging_enabled", "save_debug_logs", "settings_export", "password", "token")) {
             assertFalse(key, key in keys)
         }
         val json = SettingsBackup.toJson(stored, keys)

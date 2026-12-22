@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.annotation.VisibleForTesting
 import androidx.media3.common.MediaItem
@@ -43,10 +44,13 @@ class AutoPlayOnStartController(
     fun arm() {
         armed = true
         if (useSharedCoordinator) {
-            if (isAutoPlayEnabled()) {
+            val enabled = isAutoPlayEnabled()
+            if (enabled) {
                 requestToken = PendingStartCoordinator.arm(null)
+                Log.i(TAG, "arm() armed startupRequestId=$requestToken (no keep-alive context)")
             } else {
                 requestToken = 0L
+                Log.i(TAG, "arm() setting disabled; startupRequestId=0")
             }
         }
     }
@@ -61,10 +65,13 @@ class AutoPlayOnStartController(
     fun arm(context: Context) {
         armed = true
         if (useSharedCoordinator) {
-            if (isAutoPlayEnabled()) {
+            val enabled = isAutoPlayEnabled()
+            if (enabled) {
                 requestToken = PendingStartCoordinator.arm(context.applicationContext)
+                Log.i(TAG, "arm(context) armed startupRequestId=$requestToken")
             } else {
                 requestToken = 0L
+                Log.i(TAG, "arm(context) setting disabled; startupRequestId=0")
             }
         }
     }
@@ -74,10 +81,12 @@ class AutoPlayOnStartController(
      * a still-pending startup playback request owned by the coordinator.
      */
     fun onActivityStop() {
+        Log.i(TAG, "onActivityStop() detaching listener (armed=$armed, startupRequestId=$requestToken)")
         detachListener()
     }
 
     fun cancel() {
+        Log.i(TAG, "cancel() (wasArmed=$armed, startupRequestId=$requestToken)")
         armed = false
         detachListener()
         if (useSharedCoordinator && requestToken != 0L) {
@@ -92,6 +101,7 @@ class AutoPlayOnStartController(
      * request).
      */
     fun cancelForExplicitPlayback() {
+        Log.i(TAG, "cancelForExplicitPlayback() (wasArmed=$armed, startupRequestId=$requestToken)")
         armed = false
         detachListener()
         requestToken = 0L
@@ -101,41 +111,59 @@ class AutoPlayOnStartController(
     }
 
     fun onBrowserConnected(player: Player, savedQueueChecker: SavedQueueChecker) {
-        if (!armed) return
+        if (!armed) {
+            Log.d(TAG, "onBrowserConnected() ignored: not armed")
+            return
+        }
 
         if (!isAutoPlayEnabled()) {
+            Log.i(TAG, "onBrowserConnected() cancelling: setting disabled")
             cancel()
             return
         }
 
         if (useSharedCoordinator && requestToken != 0L && !PendingStartCoordinator.isPending(requestToken)) {
+            Log.i(TAG, "onBrowserConnected() startupRequestId=$requestToken no longer pending (already consumed/cancelled/expired)")
             armed = false
             detachListener()
             requestToken = 0L
             return
         }
 
-        if (player.mediaItemCount > 0) {
-            triggerPlayback(player)
+        val count = player.mediaItemCount
+        Log.i(TAG, "onBrowserConnected() startupRequestId=$requestToken mediaItemCount=$count")
+
+        if (count > 0) {
+            triggerPlayback(player, "browser_connected")
             return
         }
 
         if (!savedQueueChecker.hasSavedQueue()) {
+            Log.i(TAG, "onBrowserConnected() cancelling: no saved queue in DB")
             cancel()
             return
         }
 
+        Log.i(TAG, "onBrowserConnected() player empty with saved queue; attaching restore listener")
         detachListener()
         val listener = object : Player.Listener {
             override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-                if (armed && player.mediaItemCount > 0) {
-                    triggerPlayback(player)
+                if (armed) {
+                    val itemCount = player.mediaItemCount
+                    if (itemCount > 0) {
+                        Log.i(TAG, "listener.onTimelineChanged(reason=$reason, count=$itemCount)")
+                        triggerPlayback(player, "listener_timeline")
+                    }
                 }
             }
 
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                if (armed && player.mediaItemCount > 0) {
-                    triggerPlayback(player)
+                if (armed) {
+                    val itemCount = player.mediaItemCount
+                    if (itemCount > 0) {
+                        Log.i(TAG, "listener.onMediaItemTransition(reason=$reason, count=$itemCount)")
+                        triggerPlayback(player, "listener_transition")
+                    }
                 }
             }
         }
@@ -144,16 +172,18 @@ class AutoPlayOnStartController(
         player.addListener(listener)
     }
 
-    private fun triggerPlayback(player: Player) {
+    private fun triggerPlayback(player: Player, source: String) {
         val token = requestToken
         armed = false
         detachListener()
         requestToken = 0L
         if (useSharedCoordinator && token != 0L) {
             if (!PendingStartCoordinator.tryConsume(token)) {
+                Log.i(TAG, "triggerPlayback($source) skipped: startupRequestId=$token already consumed/cancelled/expired")
                 return
             }
         }
+        Log.i(TAG, "triggerPlayback($source) starting playback (startupRequestId=$token)")
         startPlayback(player)
     }
 
@@ -168,21 +198,27 @@ class AutoPlayOnStartController(
     }
 
     companion object {
+        private const val TAG = "AutoPlayOnStart"
         internal const val REQUEST_TTL_MS = 30_000L
 
         internal fun startPlayback(player: Player) {
-            when (player.playbackState) {
+            when (val state = player.playbackState) {
                 Player.STATE_ENDED -> {
+                    Log.i(TAG, "startPlayback: STATE_ENDED -> seekToDefaultPosition() + play()")
                     player.seekToDefaultPosition()
                     player.play()
                 }
                 Player.STATE_IDLE -> {
+                    Log.i(TAG, "startPlayback: STATE_IDLE -> prepare() + play()")
                     player.prepare()
                     player.play()
                 }
                 else -> {
                     if (!player.isPlaying && !player.playWhenReady) {
+                        Log.i(TAG, "startPlayback: state=$state -> play()")
                         player.play()
+                    } else {
+                        Log.i(TAG, "startPlayback: state=$state already active; skipping play()")
                     }
                 }
             }
@@ -196,8 +232,16 @@ class AutoPlayOnStartController(
          */
         @JvmStatic
         fun consumeOnServiceQueueRestored(player: Player): Boolean {
-            if (player.mediaItemCount <= 0) return false
-            if (!PendingStartCoordinator.tryConsumeLatest()) return false
+            val count = player.mediaItemCount
+            if (count <= 0) {
+                Log.i(TAG, "consumeOnServiceQueueRestored() ignored: mediaItemCount=$count")
+                return false
+            }
+            if (!PendingStartCoordinator.tryConsumeLatest()) {
+                Log.d(TAG, "consumeOnServiceQueueRestored() no pending startup request")
+                return false
+            }
+            Log.i(TAG, "consumeOnServiceQueueRestored() consuming startup request on service player (count=$count)")
             startPlayback(player)
             return true
         }
@@ -218,6 +262,7 @@ class AutoPlayOnStartController(
          */
         @JvmStatic
         fun onServiceQueueRestoreTerminal(reason: String, expectedToken: Long) {
+            Log.i(TAG, "onServiceQueueRestoreTerminal(reason=$reason, expectedStartupRequestId=$expectedToken)")
             PendingStartCoordinator.clearTerminal(expectedToken)
         }
         @VisibleForTesting
@@ -259,8 +304,9 @@ class AutoPlayOnStartController(
                         appContext,
                         SessionToken(appContext, ComponentName(appContext, MediaService::class.java))
                     ).buildAsync()
-                } catch (_: Throwable) {
+                } catch (t: Throwable) {
                     // In unit tests or restricted contexts where MediaBrowser cannot bind, fall back cleanly.
+                    Log.w(TAG, "PendingStartCoordinator.arm: keep-alive MediaBrowser.buildAsync failed: ${t.message}")
                     keepAliveBrowserFuture = null
                 }
                 scheduleExpiryLocked(token)
@@ -272,6 +318,7 @@ class AutoPlayOnStartController(
         fun isPending(token: Long): Boolean {
             if (activeToken == 0L || activeToken != token) return false
             if (isExpiredLocked()) {
+                Log.i(TAG, "PendingStartCoordinator: startupRequestId=$token expired after ${clock() - armedAtMs}ms")
                 clearLocked()
                 return false
             }
@@ -289,6 +336,7 @@ class AutoPlayOnStartController(
         fun tryConsumeLatest(): Boolean {
             if (activeToken == 0L) return false
             if (isExpiredLocked()) {
+                Log.i(TAG, "PendingStartCoordinator: activeStartupRequestId=$activeToken expired after ${clock() - armedAtMs}ms")
                 clearLocked()
                 return false
             }
@@ -372,13 +420,21 @@ class AutoPlayOnStartController(
 
         private fun scheduleExpiryLocked(token: Long) {
             val runnable = Runnable {
-                cancel(token)
+                onExpiryTimer(token)
             }
             expiryRunnable = runnable
             try {
                 mainHandler.postDelayed(runnable, REQUEST_TTL_MS)
             } catch (_: Throwable) {
                 expiryRunnable = null
+            }
+        }
+
+        @Synchronized
+        private fun onExpiryTimer(token: Long) {
+            if (activeToken == token) {
+                Log.i(TAG, "PendingStartCoordinator: startupRequestId=$token expired via timer after ${clock() - armedAtMs}ms")
+                clearLocked()
             }
         }
     }

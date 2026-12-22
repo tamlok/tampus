@@ -695,6 +695,21 @@
             android:key="github_update_check" />
     </com.eddyizm.tempus.util.ClickablePreferenceCategory>
 
+    <com.eddyizm.tempus.util.ClickablePreferenceCategory
+        android:key="settings_debug_category_key"
+        app:title="@string/settings_debug_category_title">
+        <SwitchPreference
+            android:defaultValue="false"
+            android:key="debug_logging_enabled"
+            android:summary="@string/settings_debug_logging_summary"
+            android:title="@string/settings_debug_logging_title" />
+
+        <Preference
+            android:key="save_debug_logs"
+            android:summary="@string/settings_save_debug_logs_summary"
+            android:title="@string/settings_save_debug_logs_title" />
+    </com.eddyizm.tempus.util.ClickablePreferenceCategory>
+
     <com.eddyizm.tempus.util.ClickablePreferenceCategory app:title="@string/settings_about_title">
         <Preference
             app:selectable="false"

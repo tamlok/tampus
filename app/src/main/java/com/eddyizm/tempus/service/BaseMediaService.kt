@@ -307,10 +307,13 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         // large saved queue froze the UI on launch (#600).
         val restoreStartToken = AutoPlayOnStartController.currentPendingToken()
         Thread {
+            val connected = CacheUtil.isConnected()
+            Log.i(TAG, "restorePlayerFromQueue() starting (restoreStartupRequestId=$restoreStartToken, connected=$connected)")
             // Do not block cold-start queue restore on pings when offline, and bound the wait
             // when connected so a stalled/blackholed network cannot delay playback indefinitely.
-            if (CacheUtil.isConnected()) {
-                val deadline = SystemClock.elapsedRealtime() + RESTORE_PING_WAIT_MAX_MS
+            if (connected) {
+                val waitStart = SystemClock.elapsedRealtime()
+                val deadline = waitStart + RESTORE_PING_WAIT_MAX_MS
                 while (ConnectionUtil.pingsOutstanding() && SystemClock.elapsedRealtime() < deadline) {
                     if (serviceDestroyed) {
                         widgetUpdateHandler.post { AutoPlayOnStartController.onServiceQueueRestoreTerminal("service destroyed", restoreStartToken) }
@@ -318,18 +321,24 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                     }
                     Thread.sleep(25)
                 }
+                val waitedMs = SystemClock.elapsedRealtime() - waitStart
+                if (waitedMs > 0L) {
+                    Log.i(TAG, "restorePlayerFromQueue() waited ${waitedMs}ms for pings (stillOutstanding=${ConnectionUtil.pingsOutstanding()})")
+                }
             }
 
             val addressWhenMapped = Preferences.getInUseServerAddress()
             val queueRepository = QueueRepository()
             val storedQueue = queueRepository.media
             if (storedQueue.isNullOrEmpty()) {
+                Log.i(TAG, "restorePlayerFromQueue() storedQueue is empty")
                 widgetUpdateHandler.post { AutoPlayOnStartController.onServiceQueueRestoreTerminal("empty saved queue", restoreStartToken) }
                 return@Thread
             }
 
             val mediaItems = MappingUtil.mapMediaItems(storedQueue)
             if (mediaItems.isEmpty()) {
+                Log.w(TAG, "restorePlayerFromQueue() storedQueue had ${storedQueue.size} items but none mapped")
                 widgetUpdateHandler.post { AutoPlayOnStartController.onServiceQueueRestoreTerminal("no mappable saved items", restoreStartToken) }
                 return@Thread
             }
@@ -359,8 +368,12 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 }
                 // Revalidate active session player in case Cast/UPnP replaced it during async mapping.
                 val targetPlayer = if (::mediaLibrarySession.isInitialized) mediaLibrarySession.player else player
-                if (targetPlayer.mediaItemCount > 0) return@post
+                if (targetPlayer.mediaItemCount > 0) {
+                    Log.i(TAG, "restorePlayerFromQueue() aborted: targetPlayer already has ${targetPlayer.mediaItemCount} items")
+                    return@post
+                }
                 if (addressWhenMapped != Preferences.getInUseServerAddress()) {
+                    Log.i(TAG, "restorePlayerFromQueue() server address changed during mapping; restarting restore")
                     restorePlayerFromQueue(targetPlayer)
                     return@post
                 }
@@ -382,7 +395,8 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 } finally {
                     isRestoringQueue = false
                 }
-                AutoPlayOnStartController.consumeOnServiceQueueRestored(targetPlayer)
+                val consumed = AutoPlayOnStartController.consumeOnServiceQueueRestored(targetPlayer)
+                Log.i(TAG, "restorePlayerFromQueue() restored ${mediaItems.size} items at index=$lastIndex pos=${lastPosition}ms (serviceAutoPlayConsumed=$consumed)")
                 updateWidget(targetPlayer)
             }
         }.start()
@@ -1038,6 +1052,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
     override fun onCreate() {
         super.onCreate()
+        Log.i(TAG, "BaseMediaService.onCreate()")
         WidgetPartialUpdater.rememberConfiguration(resources.configuration)
 
         playerInitHook()

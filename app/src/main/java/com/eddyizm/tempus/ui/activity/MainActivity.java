@@ -181,7 +181,12 @@ public class MainActivity extends BaseActivity {
 
         maybeSchedulePlaybackIntent(getIntent());
         if (savedInstanceState == null && isUserAuthenticated() && pendingDownloadPlaybackIntent == null) {
+            Log.i(TAG, "onCreate: arming autoPlayOnStartController");
             autoPlayOnStartController.arm(this);
+        } else {
+            Log.i(TAG, "onCreate: skipping autoPlayOnStart arm (savedInstanceStateNull="
+                    + (savedInstanceState == null)
+                    + ", hasDownloadIntent=" + (pendingDownloadPlaybackIntent != null) + ")");
         }
         setupLoginActivity(savedInstanceState);
     }
@@ -509,6 +514,7 @@ public class MainActivity extends BaseActivity {
                         () -> mainViewModel.isQueueLoaded()
                 );
             } catch (ExecutionException | InterruptedException e) {
+                Log.w(TAG, "initService: MediaBrowser future failed", e);
                 e.printStackTrace();
             }
         }, MoreExecutors.directExecutor());
