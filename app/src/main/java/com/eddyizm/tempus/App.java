@@ -12,12 +12,15 @@ import androidx.preference.PreferenceManager;
 import com.eddyizm.tempus.github.Github;
 import com.eddyizm.tempus.helper.ThemeHelper;
 import com.eddyizm.tempus.model.Server;
+import com.eddyizm.tempus.repository.CoverArtCacheManager;
 import com.eddyizm.tempus.subsonic.Subsonic;
 import com.eddyizm.tempus.subsonic.SubsonicPreferences;
 import com.eddyizm.tempus.ui.crash.CrashActivity;
 import com.eddyizm.tempus.util.ClientCertManager;
 import com.eddyizm.tempus.util.Preferences;
 import com.eddyizm.tempus.util.DebugLogRecorder;
+
+import java.util.concurrent.Executors;
 
 import cat.ereza.customactivityoncrash.config.CaocConfig;
 
@@ -59,6 +62,11 @@ public class App extends Application {
 
         ClientCertManager.setupSslSocketFactory(context);
         DebugLogRecorder.startIfEnabled(context);
+
+        if (Preferences.isExperimentalCoverArtCacheEnabled()) {
+            Executors.newSingleThreadExecutor().execute(() ->
+                    CoverArtCacheManager.getInstance(context).reconcileOrphanedFiles());
+        }
     }
 
     public static App getInstance() {

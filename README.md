@@ -1,5 +1,8 @@
 <p align="center">
-  <img alt="tampus" title="tampus" src="mockup/svg/tempus-horizontal-banner.png" width="250">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="mockup/svg/tempus-horizontal-banner-dark.png" width="250">
+    <img alt="tampus" title="tampus" src="mockup/svg/tempus-horizontal-banner.png" width="250">
+  </picture>
 </p>
 
 ---

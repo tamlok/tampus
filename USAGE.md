@@ -216,8 +216,9 @@ Tap the artwork to show four buttons over it, and tap again to hide them.
 3. Starts an Instant Mix based on the current track. Track mixes and Continuous Play use `getSonicSimilarTracks` when available, then fall back to [getSimilarSongs](https://opensubsonic.netlify.app/docs/endpoints/getsimilarsongs/) with the same track ID. When playback resumes on the last song, Continuous Play uses that song as the seed. Artist variety depends on the server.
 4. Opens the lyrics.
 
-Below the playback controls is a row of three buttons.
+Below the playback controls is a row of buttons.
 
+- **Devices** lets you pick where the music plays, see [Playing on another device](#playing-on-another-device). While it plays on a network speaker or a TV, that device's name shows under the button.
 - **Sleep timer** stops playback after 5 to 60 minutes, after a number of minutes you type in, or at the end of the current track. The volume fades out before playback pauses. While a timer is set, the time left shows under the button, and tapping it again lets you cancel.
 - **Lyrics** slides over to the lyrics. Tap it again or swipe back to return.
 - **Queue** opens the queue.
@@ -307,11 +308,14 @@ The spot is also saved as a bookmark on your server, if the server supports book
 
 ## Playing on another device
 
-Tempus can hand playback to a UPnP or DLNA renderer on your network, such as a TV, an AV receiver or a network speaker. Tap the cast button in the toolbar, pick the device, and the queue, the position and the play state move to it while the app keeps the controls. On the GitHub build the same button lists Chromecast devices and network renderers together. On the degoogled build the button shows a speaker icon, not the Cast icon.
+Tempus can hand playback to a UPnP or DLNA renderer on your network, such as a TV, an AV receiver or a network speaker. Tap **Devices** in the toolbar or at the bottom of the expanded player and pick the device. The queue moves to it with the position and the play state while the app keeps the controls. On the GitHub build Chromecast devices are listed with the network renderers under **Speakers and TVs**.
 
 <p align="left">
     <img src="mockup/usage/toolbar_github.png" width=400 style="margin-right:16px;">
     <img src="mockup/usage/toolbar_degoogled.png" width=400>
+</p>
+<p align="left">
+    <img src="mockup/usage/player_devices.png" width=400>
 </p>
 
 The renderer fetches the music from your server itself. Nothing is streamed through the phone, which is how the protocol works. Downloaded tracks are played from your server too, because the renderer cannot reach what is stored on the phone.
@@ -426,13 +430,17 @@ Most launchers let you drag a shortcut onto the home screen, or offer a **+** ne
 
 ## Settings
 
+### Server information
+
+Open **Settings → General → Server information** to view the active server name, username, public and local URLs, and authentication settings on a read-only screen. Passwords, custom header contents, and certificate aliases are omitted, and URLs are shown without credentials, query strings, or fragments. The address Tempus is using is marked **In use**. The screen lists authentication options that are enabled or configured. The information is available offline, and the back arrow returns to Settings.
+
 ### Finding a setting
 
 Tap the search icon at the top of Settings and type part of a setting's name or description. Only the matching settings stay on screen, each under its page. Capital letters and accents are ignored, and a match on a page name, such as **Sound**, shows that whole page. The options on the Theme screen are not searched, so search for **Theme** to find that screen.
 
 ### Language
 
-Select **Settings → UI → Language** to choose an app language. Swedish is available as **Swedish** (or **Svenska**, depending on the current language). Select **System language** to follow your device language.
+Select **Settings → UI → Language** to choose an app language. Swedish is available as **Swedish** (or **Svenska**, depending on the current language). Dutch is available as **Dutch** (or **Nederlands**, depending on the current language). Select **System language** to follow your device language.
 
 ### Appearance
 
