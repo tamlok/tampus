@@ -62,4 +62,21 @@ public class OpenSubsonicExtensionsUtilTest {
                 1
         ));
     }
+
+    @Test
+    public void parseExtensionsCached_reusesParsedListForIdenticalRawJsonAndRefreshesOnChange() {
+        String jsonA = "[{\"name\":\"transcodeOffset\",\"versions\":[1]}]";
+        String jsonB = "[{\"name\":\"transcodeOffset\",\"versions\":[1]},{\"name\":\"sonicSimilarity\",\"versions\":[1]}]";
+
+        java.util.List<OpenSubsonicExtension> first = OpenSubsonicExtensionsUtil.parseExtensionsCached(jsonA);
+        java.util.List<OpenSubsonicExtension> second = OpenSubsonicExtensionsUtil.parseExtensionsCached(new String(jsonA));
+        org.junit.Assert.assertNotNull(first);
+        org.junit.Assert.assertSame(first, second);
+        assertTrue(OpenSubsonicExtensionsUtil.hasExtensionVersion(first, "transcodeOffset", 1));
+
+        java.util.List<OpenSubsonicExtension> updated = OpenSubsonicExtensionsUtil.parseExtensionsCached(jsonB);
+        org.junit.Assert.assertNotSame(first, updated);
+        assertTrue(OpenSubsonicExtensionsUtil.hasExtensionVersion(updated, "sonicSimilarity", 1));
+        org.junit.Assert.assertNull(OpenSubsonicExtensionsUtil.parseExtensionsCached(null));
+    }
 }

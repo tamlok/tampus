@@ -117,7 +117,11 @@ public class MainActivity extends BaseActivity {
         if (com.eddyizm.tempus.lan.LanRemoteVolume.dispatch(event)) return true;
         if (isUserAuthenticated()
                 && !com.eddyizm.tempus.lan.LanRemoteSession.isActive()
-                && com.eddyizm.tempus.service.ForegroundMediaKeyHandler.dispatch(event, getMediaBrowserListenableFuture())) {
+                && com.eddyizm.tempus.service.ForegroundMediaKeyHandler.dispatch(
+                        event,
+                        getMediaBrowserListenableFuture(),
+                        () -> com.eddyizm.tempus.service.BaseMediaService.isQueueRestoreInProgress()
+                )) {
             return true;
         }
         return super.dispatchKeyEvent(event);
@@ -195,13 +199,13 @@ public class MainActivity extends BaseActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        autoPlayOnStartController.onActivityStart();
         DownloadUtil.queueDeferredDownloads();
         pingServer();
         initService();
         consumePendingPlaybackIntent();
         consumePendingNowPlayingIntent();
     }
-
     @Override
     protected void onResume() {
         super.onResume();

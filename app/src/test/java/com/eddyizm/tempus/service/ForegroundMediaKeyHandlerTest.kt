@@ -183,4 +183,117 @@ class ForegroundMediaKeyHandlerTest {
         verify(player, never()).play()
         verify(player, never()).pause()
     }
+
+    @Test
+    fun mediaPlayDuringInFlightQueueRestore_consumesDownAndMatchingUpEvenIfRestoreEndsEmpty() {
+        AutoPlayOnStartController.resetCoordinatorForTest()
+        try {
+            var restoring = true
+            val emptyPlayer = mockPlayer(mediaItemCount = 0, playbackState = Player.STATE_IDLE)
+            assertTrue(
+                ForegroundMediaKeyHandler.dispatch(
+                    mockEvent(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.ACTION_DOWN),
+                    emptyPlayer,
+                    isQueueRestoreInFlight = { restoring }
+                )
+            )
+            assertTrue(AutoPlayOnStartController.hasPendingOrDeferredRequest())
+
+            // Restore finishes empty before ACTION_UP arrives -> matching UP is still consumed
+            // so Android does not route an orphaned UP to the default music player.
+            restoring = false
+            assertTrue(
+                ForegroundMediaKeyHandler.dispatch(
+                    mockEvent(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.ACTION_UP),
+                    emptyPlayer,
+                    isQueueRestoreInFlight = { restoring }
+                )
+            )
+
+            // A subsequent fresh press on a genuinely empty queue falls through normally.
+            assertFalse(
+                ForegroundMediaKeyHandler.dispatch(
+                    mockEvent(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.ACTION_DOWN),
+                    emptyPlayer,
+                    isQueueRestoreInFlight = { false }
+                )
+            )
+
+            // Pause during in-flight restore cancels the armed request.
+            assertTrue(
+                ForegroundMediaKeyHandler.dispatch(
+                    mockEvent(KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.ACTION_DOWN),
+                    emptyPlayer,
+                    isQueueRestoreInFlight = { true }
+                )
+            )
+            assertFalse(AutoPlayOnStartController.hasPendingOrDeferredRequest())
+            assertTrue(
+                ForegroundMediaKeyHandler.dispatch(
+                    mockEvent(KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.ACTION_UP),
+                    emptyPlayer,
+                    isQueueRestoreInFlight = { false }
+                )
+            )
+        } finally {
+            AutoPlayOnStartController.resetCoordinatorForTest()
+        }
+    }
+
+    @Test
+    fun mediaPlayDownDuringRestore_consumesUpEvenWhenBrowserDisconnectsOrFutureCancelled() {
+        AutoPlayOnStartController.resetCoordinatorForTest()
+        try {
+            val emptyPlayer = mockPlayer(mediaItemCount = 0, playbackState = Player.STATE_IDLE)
+            assertTrue(
+                ForegroundMediaKeyHandler.dispatch(
+                    mockEvent(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.ACTION_DOWN),
+                    emptyPlayer,
+                    isQueueRestoreInFlight = { true }
+                )
+            )
+
+            // Disconnected controller still consumes matching UP.
+            val disconnected = mock(MediaController::class.java)
+            `when`(disconnected.isConnected).thenReturn(false)
+            assertTrue(
+                ForegroundMediaKeyHandler.dispatch(
+                    mockEvent(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.ACTION_UP),
+                    disconnected,
+                    isQueueRestoreInFlight = { false }
+                )
+            )
+
+            // Repeat test via cancelled MediaBrowser future.
+            assertTrue(
+                ForegroundMediaKeyHandler.dispatch(
+                    mockEvent(KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.ACTION_DOWN),
+                    emptyPlayer,
+                    isQueueRestoreInFlight = { true }
+                )
+            )
+            val cancelledFuture = SettableFuture.create<MediaBrowser>()
+            cancelledFuture.cancel(false)
+            assertTrue(
+                ForegroundMediaKeyHandler.dispatch(
+                    mockEvent(KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.ACTION_UP),
+                    cancelledFuture,
+                    isQueueRestoreInFlight = { false }
+                )
+            )
+        } finally {
+            AutoPlayOnStartController.resetCoordinatorForTest()
+        }
+    }
+
+    @Test
+    fun populatedPlayerDown_consumesMatchingUpEvenIfBrowserDisconnectsBeforeUp() {
+        val populated = mockPlayer(mediaItemCount = 2, playbackState = Player.STATE_READY, isPlaying = false, playWhenReady = false)
+        assertTrue(ForegroundMediaKeyHandler.dispatch(mockEvent(KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.ACTION_DOWN), populated))
+        verify(populated, times(1)).play()
+
+        val disconnected = mock(MediaController::class.java)
+        `when`(disconnected.isConnected).thenReturn(false)
+        assertTrue(ForegroundMediaKeyHandler.dispatch(mockEvent(KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.ACTION_UP), disconnected))
+    }
 }

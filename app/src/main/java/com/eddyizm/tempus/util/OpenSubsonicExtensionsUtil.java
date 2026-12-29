@@ -7,26 +7,49 @@ import com.google.gson.Gson;
 import java.util.List;
 
 public class OpenSubsonicExtensionsUtil {
-    private static List<OpenSubsonicExtension> getOpenSubsonicExtensions() {
-        List<OpenSubsonicExtension> extensions = null;
+    private static final Gson GSON = new Gson();
+    private static final java.lang.reflect.Type EXTENSION_LIST_TYPE =
+            new TypeToken<List<OpenSubsonicExtension>>() {}.getType();
 
-        if (Preferences.isOpenSubsonic() && Preferences.getOpenSubsonicExtensions() != null) {
-            extensions = new Gson().fromJson(
-                    Preferences.getOpenSubsonicExtensions(),
-                    new TypeToken<List<OpenSubsonicExtension>>() {
-                    }.getType()
-            );
+    private static final class CachedExtensions {
+        final String rawJson;
+        final List<OpenSubsonicExtension> extensions;
+
+        CachedExtensions(String rawJson, List<OpenSubsonicExtension> extensions) {
+            this.rawJson = rawJson;
+            this.extensions = extensions;
         }
+    }
 
-        return extensions;
+    private static volatile CachedExtensions cachedExtensions;
+
+    static List<OpenSubsonicExtension> parseExtensionsCached(String rawJson) {
+        if (rawJson == null) return null;
+        CachedExtensions snapshot = cachedExtensions;
+        if (snapshot != null && rawJson.equals(snapshot.rawJson)) {
+            return snapshot.extensions;
+        }
+        List<OpenSubsonicExtension> parsed = GSON.fromJson(rawJson, EXTENSION_LIST_TYPE);
+        cachedExtensions = new CachedExtensions(rawJson, parsed);
+        return parsed;
+    }
+
+    private static List<OpenSubsonicExtension> getOpenSubsonicExtensions() {
+        if (!Preferences.isOpenSubsonic()) return null;
+        return parseExtensionsCached(Preferences.getOpenSubsonicExtensions());
     }
 
     private static OpenSubsonicExtension getOpenSubsonicExtension(String extensionName) {
-        if (getOpenSubsonicExtensions() == null) return null;
+        List<OpenSubsonicExtension> extensions = getOpenSubsonicExtensions();
+        if (extensions == null || extensionName == null) return null;
 
-        return getOpenSubsonicExtensions().stream().filter(openSubsonicExtension -> openSubsonicExtension.getName().equals(extensionName)).findAny().orElse(null);
+        for (OpenSubsonicExtension extension : extensions) {
+            if (extension != null && extensionName.equals(extension.getName())) {
+                return extension;
+            }
+        }
+        return null;
     }
-
     static boolean hasExtensionVersion(List<OpenSubsonicExtension> extensions, String extensionName, int expectedVersion) {
         if (extensions == null || extensionName == null) return false;
 

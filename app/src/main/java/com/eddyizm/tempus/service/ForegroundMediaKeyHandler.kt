@@ -15,13 +15,16 @@ import java.util.concurrent.ExecutionException
  * Kept standalone from MainActivity to minimize upstream merge surface.
  */
 object ForegroundMediaKeyHandler {
+    private val consumedDownKeyCodes = HashSet<Int>()
 
     @JvmStatic
     fun dispatch(
         event: KeyEvent?,
-        browserFuture: ListenableFuture<MediaBrowser>?
+        browserFuture: ListenableFuture<MediaBrowser>?,
+        isQueueRestoreInFlight: () -> Boolean = { false }
     ): Boolean {
         if (event == null || !isHandledKeyCode(event.keyCode)) return false
+        if (consumeMatchedSequenceContinuation(event)) return true
         if (browserFuture == null || !browserFuture.isDone || browserFuture.isCancelled) return false
         val player = try {
             browserFuture.get()
@@ -31,18 +34,34 @@ object ForegroundMediaKeyHandler {
             Thread.currentThread().interrupt()
             return false
         }
-        return dispatch(event, player)
+        return dispatch(event, player, isQueueRestoreInFlight)
     }
 
-    fun dispatch(event: KeyEvent?, player: Player?): Boolean {
+    fun dispatch(
+        event: KeyEvent?,
+        player: Player?,
+        isQueueRestoreInFlight: () -> Boolean = { false }
+    ): Boolean {
         if (event == null || !isHandledKeyCode(event.keyCode)) return false
+        if (consumeMatchedSequenceContinuation(event)) return true
         if (player == null) return false
         if (player is MediaController && !player.isConnected) return false
-        if (player.mediaItemCount == 0) return false
-
+        if (player.mediaItemCount == 0) {
+            if (!isQueueRestoreInFlight()) return false
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                consumedDownKeyCodes.add(event.keyCode)
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_MEDIA_PLAY,
+                    KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> AutoPlayOnStartController.requestPlayAfterRestore()
+                    KeyEvent.KEYCODE_MEDIA_PAUSE -> AutoPlayOnStartController.cancelPendingOrDeferred("foreground_media_pause_during_restore")
+                }
+            }
+            return true
+        }
         // Consume both ACTION_DOWN (including repeats) and ACTION_UP so the system does not
         // fall back to launching the default music player on an unmatched half of the key event.
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+            consumedDownKeyCodes.add(event.keyCode)
             when (event.keyCode) {
                 KeyEvent.KEYCODE_MEDIA_PLAY -> startPlayback(player)
                 KeyEvent.KEYCODE_MEDIA_PAUSE -> pauseIfActive(player)
@@ -91,5 +110,15 @@ object ForegroundMediaKeyHandler {
                 }
             }
         }
+    }
+
+    private fun consumeMatchedSequenceContinuation(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_UP) {
+            return consumedDownKeyCodes.remove(event.keyCode)
+        }
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0) {
+            return consumedDownKeyCodes.contains(event.keyCode)
+        }
+        return false
     }
 }

@@ -82,6 +82,10 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         const val ACTION_RELOAD_EQUALIZER = "com.eddyizm.tempus.service.ACTION_RELOAD_EQUALIZER"
         private const val PREWARM_WINDOW_SIZE = 5
         var activeBrowserCount = 0
+        private val queueRestoreInProgressCount = java.util.concurrent.atomic.AtomicInteger(0)
+
+        @JvmStatic
+        fun isQueueRestoreInProgress(): Boolean = queueRestoreInProgressCount.get() > 0
     }
 
     protected lateinit var exoplayer: ExoPlayer
@@ -298,106 +302,127 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         }
     }
 
-    fun restorePlayerFromQueue(player: Player) {
+    fun restorePlayerFromQueue(player: Player, restartedFromGeneration: Long = 0L) {
         if (player.mediaItemCount > 0) return
 
         // Map off the main thread: mapMediaItems does a blocking lookup per song, so a
         // large saved queue froze the UI on launch (#600).
         val restoreStartToken = AutoPlayOnStartController.currentPendingToken()
+        val restoreGeneration = AutoPlayOnStartController.onServiceQueueRestoreStarted(restartedFromGeneration)
+        queueRestoreInProgressCount.incrementAndGet()
         Thread {
-            val connected = CacheUtil.isConnected()
-            Log.i(TAG, "restorePlayerFromQueue() starting (restoreStartupRequestId=$restoreStartToken, connected=$connected)")
-            // Do not block cold-start queue restore on pings when offline, and bound the wait
-            // when connected so a stalled/blackholed network cannot delay playback indefinitely.
-            if (connected) {
-                val waitStart = SystemClock.elapsedRealtime()
-                val deadline = waitStart + RESTORE_PING_WAIT_MAX_MS
-                while (ConnectionUtil.pingsOutstanding() && SystemClock.elapsedRealtime() < deadline) {
-                    if (serviceDestroyed) {
-                        widgetUpdateHandler.post { AutoPlayOnStartController.onServiceQueueRestoreTerminal("service destroyed", restoreStartToken) }
-                        return@Thread
+            var handedOffToMain = false
+            try {
+                val connected = CacheUtil.isConnected()
+                Log.i(TAG, "restorePlayerFromQueue() starting (restoreStartupRequestId=$restoreStartToken, restoreGen=$restoreGeneration, connected=$connected)")
+                // Do not block cold-start queue restore on pings when offline, and bound the wait
+                // when connected so a stalled/blackholed network cannot delay playback indefinitely.
+                if (connected) {
+                    val waitStart = SystemClock.elapsedRealtime()
+                    val deadline = waitStart + RESTORE_PING_WAIT_MAX_MS
+                    while (ConnectionUtil.pingsOutstanding() && SystemClock.elapsedRealtime() < deadline) {
+                        if (serviceDestroyed) {
+                            widgetUpdateHandler.post { AutoPlayOnStartController.onServiceQueueRestoreTerminal("service destroyed", restoreStartToken, restoreGeneration) }
+                            return@Thread
+                        }
+                        Thread.sleep(25)
                     }
-                    Thread.sleep(25)
+                    val waitedMs = SystemClock.elapsedRealtime() - waitStart
+                    if (waitedMs > 0L) {
+                        Log.i(TAG, "restorePlayerFromQueue() waited ${waitedMs}ms for pings (stillOutstanding=${ConnectionUtil.pingsOutstanding()})")
+                    }
                 }
-                val waitedMs = SystemClock.elapsedRealtime() - waitStart
-                if (waitedMs > 0L) {
-                    Log.i(TAG, "restorePlayerFromQueue() waited ${waitedMs}ms for pings (stillOutstanding=${ConnectionUtil.pingsOutstanding()})")
-                }
-            }
 
-            val addressWhenMapped = Preferences.getInUseServerAddress()
-            val queueRepository = QueueRepository()
-            val storedQueue = queueRepository.media
-            if (storedQueue.isNullOrEmpty()) {
-                Log.i(TAG, "restorePlayerFromQueue() storedQueue is empty")
-                widgetUpdateHandler.post { AutoPlayOnStartController.onServiceQueueRestoreTerminal("empty saved queue", restoreStartToken) }
-                return@Thread
-            }
-
-            val mediaItems = MappingUtil.mapMediaItems(storedQueue)
-            if (mediaItems.isEmpty()) {
-                Log.w(TAG, "restorePlayerFromQueue() storedQueue had ${storedQueue.size} items but none mapped")
-                widgetUpdateHandler.post { AutoPlayOnStartController.onServiceQueueRestoreTerminal("no mappable saved items", restoreStartToken) }
-                return@Thread
-            }
-            val lastPlayed = try {
-                queueRepository.lastPlayedMedia
-            } catch (_: Exception) {
-                null
-            }
-
-            var lastIndex = 0
-            var lastPosition = 0L
-
-            if (lastPlayed != null) {
-                val found = MappingUtil.indexOfMediaId(mediaItems, lastPlayed.id)
-                if (found >= 0) {
-                    lastIndex = found
-                    lastPosition = MediaManager.resumePosition(lastPlayed)
+                val addressWhenMapped = Preferences.getInUseServerAddress()
+                val queueRepository = QueueRepository()
+                val storedQueue = queueRepository.media
+                if (storedQueue.isNullOrEmpty()) {
+                    Log.i(TAG, "restorePlayerFromQueue() storedQueue is empty")
+                    widgetUpdateHandler.post { AutoPlayOnStartController.onServiceQueueRestoreTerminal("empty saved queue", restoreStartToken, restoreGeneration) }
+                    return@Thread
                 }
-            }
 
-            widgetUpdateHandler.post {
-                // onDestroy may have released the player while this queue was still mapping, and
-                // the mediaItemCount check below cannot detect a released player, so bail first.
-                if (serviceDestroyed) {
-                    AutoPlayOnStartController.onServiceQueueRestoreTerminal("service destroyed", restoreStartToken)
-                    return@post
+                val mapStartMs = SystemClock.elapsedRealtime()
+                val mediaItems = MappingUtil.mapMediaItems(storedQueue)
+                val mapElapsedMs = SystemClock.elapsedRealtime() - mapStartMs
+                if (mediaItems.isEmpty()) {
+                    Log.w(TAG, "restorePlayerFromQueue() storedQueue had ${storedQueue.size} items but none mapped")
+                    widgetUpdateHandler.post { AutoPlayOnStartController.onServiceQueueRestoreTerminal("no mappable saved items", restoreStartToken, restoreGeneration) }
+                    return@Thread
                 }
-                // Revalidate active session player in case Cast/UPnP replaced it during async mapping.
-                val targetPlayer = if (::mediaLibrarySession.isInitialized) mediaLibrarySession.player else player
-                if (targetPlayer.mediaItemCount > 0) {
-                    Log.i(TAG, "restorePlayerFromQueue() aborted: targetPlayer already has ${targetPlayer.mediaItemCount} items")
-                    return@post
-                }
-                if (addressWhenMapped != Preferences.getInUseServerAddress()) {
-                    Log.i(TAG, "restorePlayerFromQueue() server address changed during mapping; restarting restore")
-                    restorePlayerFromQueue(targetPlayer)
-                    return@post
-                }
-                val savedShuffleOrder = if (targetPlayer is ExoPlayer && targetPlayer.shuffleModeEnabled) {
-                    ShuffleOrderPersistence.parseAndValidate(
-                        Preferences.getQueueShuffleOrderRaw(),
-                        mediaItems.size
-                    )
-                } else {
+                val lastPlayed = try {
+                    queueRepository.lastPlayedMedia
+                } catch (_: Exception) {
                     null
                 }
-                isRestoringQueue = true
-                try {
-                    targetPlayer.setMediaItems(mediaItems, lastIndex, lastPosition)
-                    if (targetPlayer is ExoPlayer && savedShuffleOrder != null) {
-                        targetPlayer.shuffleOrder = DefaultShuffleOrder(savedShuffleOrder, Random.nextLong())
+
+                var lastIndex = 0
+                var lastPosition = 0L
+
+                if (lastPlayed != null) {
+                    val found = MappingUtil.indexOfMediaId(mediaItems, lastPlayed.id)
+                    if (found >= 0) {
+                        lastIndex = found
+                        lastPosition = MediaManager.resumePosition(lastPlayed)
                     }
-                    targetPlayer.prepare()
-                } finally {
-                    isRestoringQueue = false
                 }
-                val consumed = AutoPlayOnStartController.consumeOnServiceQueueRestored(targetPlayer)
-                Log.i(TAG, "restorePlayerFromQueue() restored ${mediaItems.size} items at index=$lastIndex pos=${lastPosition}ms (serviceAutoPlayConsumed=$consumed)")
-                updateWidget(targetPlayer)
+
+                handedOffToMain = widgetUpdateHandler.post {
+                    try {
+                        // onDestroy may have released the player while this queue was still mapping, and
+                        // the mediaItemCount check below cannot detect a released player, so bail first.
+                        if (serviceDestroyed) {
+                            AutoPlayOnStartController.onServiceQueueRestoreTerminal("service destroyed", restoreStartToken, restoreGeneration)
+                            return@post
+                        }
+                        // Revalidate active session player in case Cast/UPnP replaced it during async mapping.
+                        val targetPlayer = if (::mediaLibrarySession.isInitialized) mediaLibrarySession.player else player
+                        if (targetPlayer.mediaItemCount > 0) {
+                            Log.i(TAG, "restorePlayerFromQueue() aborted: targetPlayer already has ${targetPlayer.mediaItemCount} items")
+                            return@post
+                        }
+                        if (addressWhenMapped != Preferences.getInUseServerAddress()) {
+                            Log.i(TAG, "restorePlayerFromQueue() server address changed during mapping; restarting restore")
+                            restorePlayerFromQueue(targetPlayer, restoreGeneration)
+                            return@post
+                        }
+                        val savedShuffleOrder = if (targetPlayer is ExoPlayer && targetPlayer.shuffleModeEnabled) {
+                            ShuffleOrderPersistence.parseAndValidate(
+                                Preferences.getQueueShuffleOrderRaw(),
+                                mediaItems.size
+                            )
+                        } else {
+                            null
+                        }
+                        val setStartMs = SystemClock.elapsedRealtime()
+                        isRestoringQueue = true
+                        try {
+                            targetPlayer.setMediaItems(mediaItems, lastIndex, lastPosition)
+                            if (targetPlayer is ExoPlayer && savedShuffleOrder != null) {
+                                targetPlayer.shuffleOrder = DefaultShuffleOrder(savedShuffleOrder, Random.nextLong())
+                            }
+                            targetPlayer.prepare()
+                        } finally {
+                            isRestoringQueue = false
+                        }
+                        val setElapsedMs = SystemClock.elapsedRealtime() - setStartMs
+                        val consumed = AutoPlayOnStartController.consumeOnServiceQueueRestored(targetPlayer)
+                        Log.i(TAG, "restorePlayerFromQueue() restored ${mediaItems.size} items at index=$lastIndex pos=${lastPosition}ms (mapMs=$mapElapsedMs, setMs=$setElapsedMs, serviceAutoPlayConsumed=$consumed)")
+                        updateWidget(targetPlayer)
+                    } finally {
+                        decrementQueueRestoreInProgress()
+                    }
+                }
+            } finally {
+                if (!handedOffToMain) {
+                    decrementQueueRestoreInProgress()
+                }
             }
         }.start()
+    }
+
+    private fun decrementQueueRestoreInProgress() {
+        queueRestoreInProgressCount.updateAndGet { if (it > 0) it - 1 else 0 }
     }
 
     private var lastRadioArtist: String? = null
@@ -668,6 +693,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 Log.d(TAG, "onIsPlayingChanged " + player.currentMediaItemIndex + " isPlaying=" + isPlaying)
                 if (isPlaying) {
+                    AutoPlayOnStartController.onPlaybackConfirmedPlaying()
                     networkErrorPlaybackRecovery.onPlaybackReadyOrPlaying()
                     val firstPlayAfterRestore = !hasPlayedSinceRestore
                     hasPlayedSinceRestore = true
@@ -732,6 +758,9 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
 
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 networkErrorPlaybackRecovery.onPlayWhenReadyChanged(playWhenReady)
+                if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST) {
+                    AutoPlayOnStartController.onUserPauseRequested("user_pause")
+                }
             }
 
             override fun onPositionDiscontinuity(
@@ -982,6 +1011,13 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
     override fun onCreate() {
         super.onCreate()
         Log.i(TAG, "BaseMediaService.onCreate()")
+        setListener(object : MediaSessionService.Listener {
+            override fun onForegroundServiceStartNotAllowedException() {
+                if (!serviceDestroyed && ::mediaLibrarySession.isInitialized) {
+                    AutoPlayOnStartController.onForegroundServiceStartNotAllowed(mediaLibrarySession.player)
+                }
+            }
+        })
         WidgetPartialUpdater.rememberConfiguration(resources.configuration)
 
         playerInitHook()
@@ -1017,6 +1053,7 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
             persistShuffleOrder(mediaLibrarySession.player)
         }
         serviceDestroyed = true
+        clearListener()
         ConnectionUtil.onConnectivityResolved = null
         networkErrorPlaybackRecovery.onDestroy()
         // Process scoped, so it outlives the service unless it is cleared here.

@@ -39,12 +39,22 @@ import java.nio.charset.StandardCharsets;
 @OptIn(markerClass = UnstableApi.class)
 public class MappingUtil {
     public static List<MediaItem> mapMediaItems(List<Child> items) {
-        ArrayList<MediaItem> mediaItems = new ArrayList<>();
+        if (items == null || items.isEmpty()) {
+            return new ArrayList<>();
+        }
+        ArrayList<MediaItem> mediaItems = new ArrayList<>(items.size());
+        Map<String, Download> downloads;
+        try {
+            downloads = getCachedDownloads();
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to load cached downloads snapshot for batch mapping; proceeding without download cache", e);
+            downloads = java.util.Collections.emptyMap();
+        }
 
         for (int i = 0; i < items.size(); i++) {
             Child item = items.get(i);
             try {
-                mediaItems.add(mapMediaItem(item));
+                mediaItems.add(mapMediaItem(item, downloads));
             } catch (Exception e) {
                 // A single un-mappable saved song (e.g. a cached queue entry whose
                 // Subsonic data lost fields after a server/library change) must not
@@ -83,11 +93,16 @@ public class MappingUtil {
     }
 
     public static MediaItem mapMediaItem(Child media) {
+        return mapMediaItem(media, (Map<String, Download>) null);
+    }
+
+    private static MediaItem mapMediaItem(Child media, Map<String, Download> preloadedDownloads) {
         try {
-            Download downloaded = getCachedDownloads().get(media.getId());
+            Map<String, Download> downloads = preloadedDownloads != null ? preloadedDownloads : getCachedDownloads();
+            Download downloaded = downloads.get(media.getId());
             Child effective = downloaded != null ? downloaded : media;
 
-            Uri uri = getUri(media);
+            Uri uri = getUri(media, downloaded);
             if (downloaded != null) {
                 Log.d(TAG, "Mapped downloaded track " + media.getId()
                         + ": playbackScheme=" + uri.getScheme()
@@ -528,9 +543,12 @@ public class MappingUtil {
             return cache;
 
         Map<String, Download> map = new HashMap<>();
-        for (Download download : new DownloadRepository().getAllDownloads()) {
-            if (download.getId() != null)
-                map.put(download.getId(), download);
+        List<Download> allDownloads = new DownloadRepository().getAllDownloads();
+        if (allDownloads != null) {
+            for (Download download : allDownloads) {
+                if (download != null && download.getId() != null)
+                    map.put(download.getId(), download);
+            }
         }
         cachedDownloads = map;
         cachedDownloadsAt = now;
@@ -542,21 +560,12 @@ public class MappingUtil {
         cachedDownloadsAt = -1;
     }
 
-    private static Map<String, String> getDownloadUris() {
-        Map<String, Download> downloads = getCachedDownloads();
-        Map<String, String> uris = new HashMap<>();
-        for (Map.Entry<String, Download> entry : downloads.entrySet()) {
-            if (entry.getValue().getDownloadUri() != null && !entry.getValue().getDownloadUri().isEmpty()) {
-                uris.put(entry.getKey(), entry.getValue().getDownloadUri());
+    private static Uri getUri(Child media, Download downloaded) {
+        if (downloaded != null) {
+            String localUri = downloaded.getDownloadUri();
+            if (localUri != null && !localUri.isEmpty()) {
+                return Uri.parse(localUri);
             }
-        }
-        return uris;
-    }
-
-    private static Uri getUri(Child media) {
-        String localUri = getDownloadUris().get(media.getId());
-        if (localUri != null) {
-            return Uri.parse(localUri);
         }
 
         // Legacy check for external directory, i think this was broken/buggy
