@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.5.0](https://github.com/tamlok/tampus/releases/tag/v1.5.0) (2026-12-29)
+## What's Changed
+* feat(ui): add UI setting to keep the Android navigation bar visible in landscape while keeping the status bar hidden
+
 ## [1.4.0](https://github.com/tamlok/tampus/releases/tag/v1.4.0) (2026-12-29)
 ## What's Changed
 * fix(playback): resume transcoded streams from current position on non-zero prepare (e.g. transient network recovery)
