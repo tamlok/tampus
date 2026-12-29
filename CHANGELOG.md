@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.4.0](https://github.com/tamlok/tampus/releases/tag/v1.4.0) (2026-12-29)
+## What's Changed
+* fix(playback): resume transcoded streams from current position on non-zero prepare (e.g. transient network recovery)
+* chore: merge upstream Tempus v4.35.0 (devices output sheet, cover art cache, current server info in settings, Dutch localization, Android Auto queue fix, and Cast/UPnP playback output refactor)
+
 ## [1.3.0](https://github.com/tamlok/tampus/releases/tag/v1.3.0) (2026-12-23)
 ## What's Changed
 * feat(debug): add Debugging settings toggle to record redacted app logs locally and save them to a user-chosen folder, plus auto-play diagnostic logging
