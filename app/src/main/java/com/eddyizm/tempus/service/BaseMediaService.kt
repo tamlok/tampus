@@ -23,6 +23,9 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.source.MediaSource
@@ -60,6 +63,7 @@ import com.google.common.util.concurrent.FutureCallback
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Callable
@@ -768,7 +772,12 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
                 newPosition: Player.PositionInfo,
                 reason: Int
             ) {
-                Log.d(TAG, "onPositionDiscontinuity reason=$reason old=${oldPosition.mediaItemIndex} new=${newPosition.mediaItemIndex}")
+                Log.d(
+                    TAG,
+                    "onPositionDiscontinuity reason=$reason " +
+                        "old=${oldPosition.mediaItemIndex}@${oldPosition.positionMs}ms " +
+                        "new=${newPosition.mediaItemIndex}@${newPosition.positionMs}ms"
+                )
                 super.onPositionDiscontinuity(oldPosition, newPosition, reason)
                 if (reason == Player.DISCONTINUITY_REASON_SEEK) {
                     scheduleQueueSync()
@@ -1098,6 +1107,28 @@ open class BaseMediaService : MediaLibraryService(), MediaManager.QueueTarget {
         exoplayer.shuffleModeEnabled = Preferences.isShuffleModeEnabled()
         exoplayer.repeatMode = Preferences.getRepeatMode()
         exoplayer.playbackParameters = getPlaybackParameters(Preferences.getPlaybackSpeed())
+        exoplayer.addAnalyticsListener(object : AnalyticsListener {
+            override fun onLoadError(
+                eventTime: AnalyticsListener.EventTime,
+                loadEventInfo: LoadEventInfo,
+                mediaLoadData: MediaLoadData,
+                error: IOException,
+                wasCanceled: Boolean
+            ) {
+                val mediaId = if (!eventTime.timeline.isEmpty &&
+                    eventTime.windowIndex in 0 until eventTime.timeline.windowCount
+                ) {
+                    eventTime.timeline.getWindow(eventTime.windowIndex, Timeline.Window()).mediaItem.mediaId
+                } else {
+                    "unknown"
+                }
+                Log.w(
+                    TAG,
+                    "onLoadError mediaId=$mediaId bytesLoaded=${loadEventInfo.bytesLoaded} " +
+                        "wasCanceled=$wasCanceled error=${error.javaClass.simpleName}"
+                )
+            }
+        })
     }
 
     private fun getPlaybackParameters(speed: Float): PlaybackParameters {

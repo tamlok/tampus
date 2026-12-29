@@ -1,4 +1,5 @@
 package com.eddyizm.tempus.util
+import android.util.Log
 
 import androidx.annotation.GuardedBy
 import androidx.annotation.OptIn
@@ -21,6 +22,7 @@ import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.source.SampleStream
 import androidx.media3.exoplayer.trackselection.ExoTrackSelection
 import androidx.media3.exoplayer.upstream.Allocator
+import java.io.IOException
 
 @OptIn(UnstableApi::class)
 class TranscodingMediaSource(
@@ -133,7 +135,10 @@ class TranscodingMediaSource(
         private var hasNotifiedPrepared = false
         private var pendingInitialSeekUs: Long = C.TIME_UNSET
         private var seekChildId: Int? = null
-
+        private var lastDeliveredPositionUs: Long = 0L
+        private var minAllowedSampleTimeUs: Long = C.TIME_UNSET
+        private var deferredRetryReloadCount: Int = 0
+        private var pendingDeferredRetryError: IOException? = null
         private var lastSelections: Array<out ExoTrackSelection?>? = null
         private var lastMayRetainStreamFlags: BooleanArray? = null
         private var activeWrappers: Array<OffsetSampleStream?> = emptyArray()
@@ -166,8 +171,30 @@ class TranscodingMediaSource(
                 streamResetFlags: BooleanArray,
                 positionUs: Long
         ): Long {
-            lastSelections = selections
-            lastMayRetainStreamFlags = mayRetainStreamFlags
+            lastSelections = selections.copyOf()
+            lastMayRetainStreamFlags = mayRetainStreamFlags.copyOf()
+
+            if (isReloading || pendingDeferredRetryError != null) {
+                val newWrappers = arrayOfNulls<OffsetSampleStream>(streams.size)
+                for (i in streams.indices) {
+                    if (selections[i] == null) {
+                        streams[i] = null
+                    } else {
+                        val existing = streams[i] as? OffsetSampleStream
+                        if (existing != null && mayRetainStreamFlags[i]) {
+                            existing.childStream = null
+                            newWrappers[i] = existing
+                        } else {
+                            val wrapper = OffsetSampleStream(null)
+                            newWrappers[i] = wrapper
+                            streams[i] = wrapper
+                            streamResetFlags[i] = true
+                        }
+                    }
+                }
+                activeWrappers = newWrappers
+                return positionUs
+            }
 
             val childStreams = arrayOfNulls<SampleStream>(streams.size)
             streams.forEachIndexed { i, stream ->
@@ -193,7 +220,8 @@ class TranscodingMediaSource(
                     if (existingWrapper != null && existingWrapper.childStream === child) {
                         newWrappers[i] = existingWrapper
                     } else {
-                        val wrapper = OffsetSampleStream(child)
+                        val inheritedCutoff = existingWrapper?.dropUpToUs ?: C.TIME_UNSET
+                        val wrapper = OffsetSampleStream(child, inheritedCutoff)
                         newWrappers[i] = wrapper
                         streams[i] = wrapper
                     }
@@ -211,13 +239,56 @@ class TranscodingMediaSource(
         }
 
         override fun readDiscontinuity(): Long {
-            if (isReloading) return C.TIME_UNSET
+            if (isReloading || pendingDeferredRetryError != null) return C.TIME_UNSET
             val discontinuity = currentPeriod.readDiscontinuity()
-            return if (discontinuity == C.TIME_UNSET) C.TIME_UNSET
-            else discontinuity + currentOffsetUs
+            if (discontinuity == C.TIME_UNSET) return C.TIME_UNSET
+
+            // Media3's ProgressiveMediaPeriod triggers a deferred retry from byte 0 (discontinuity == 0)
+            // when a chunked unknown-length transcode drops mid-stream and the buffered samples drain.
+            // Intercept it and reload via OpenSubsonic timeOffset at the last delivered position
+            // instead of silently restarting the track from 0:00.
+            val shouldInterceptDeferredRetry = discontinuity == 0L &&
+                hasNotifiedPrepared &&
+                (deferredRetryReloadCount > 0 ||
+                    lastDeliveredPositionUs >= currentOffsetUs + DEFERRED_RETRY_RESUME_THRESHOLD_US)
+            if (shouldInterceptDeferredRetry) {
+                if (deferredRetryReloadCount < MAX_DEFERRED_RETRY_RELOADS) {
+                    deferredRetryReloadCount++
+                    Log.w(
+                        TAG,
+                        "Intercepted mid-stream deferred retry for ${getMediaItem().mediaId}; " +
+                            "reloading at ${Util.usToMs(lastDeliveredPositionUs)}ms " +
+                            "(attempt $deferredRetryReloadCount/$MAX_DEFERRED_RETRY_RELOADS)"
+                    )
+                    reloadSource(lastDeliveredPositionUs, dropUpToUs = lastDeliveredPositionUs)
+                    return C.TIME_UNSET
+                } else {
+                    Log.w(
+                        TAG,
+                        "Mid-stream deferred retry cap reached for ${getMediaItem().mediaId}; " +
+                            "surfacing error instead of restarting from 0:00"
+                    )
+                    pendingDeferredRetryError = IOException(
+                        "Transcoded stream interrupted repeatedly; retry limit reached"
+                    )
+                    return C.TIME_UNSET
+                }
+            }
+            return discontinuity + currentOffsetUs
         }
 
         override fun seekToUs(positionUs: Long): Long {
+            lastDeliveredPositionUs = positionUs
+            minAllowedSampleTimeUs = C.TIME_UNSET
+            activeWrappers.forEach { it?.dropUpToUs = C.TIME_UNSET }
+            deferredRetryReloadCount = 0
+            pendingDeferredRetryError = null
+
+            if (isReloading) {
+                reloadSource(positionUs)
+                return positionUs
+            }
+
             if (positionUs == 0L && currentOffsetUs == 0L) {
                 return currentPeriod.seekToUs(positionUs)
             }
@@ -292,16 +363,19 @@ class TranscodingMediaSource(
             if (!isReloading || !hasNotifiedPrepared) localCallback?.onContinueLoadingRequested(this)
         }
 
-        private fun reloadSource(positionUs: Long) {
+        private fun reloadSource(positionUs: Long, dropUpToUs: Long = C.TIME_UNSET) {
             isReloading = true
-            currentOffsetUs = positionUs
+            val seconds = Util.usToMs(positionUs) / 1000
+            // Server timeOffset is whole seconds, so child sample timestamps always start at
+            // seconds * 1_000_000 regardless of whether the reload came from seek/resume or retry.
+            currentOffsetUs = seconds * C.MICROS_PER_SECOND
+            minAllowedSampleTimeUs = dropUpToUs
 
             activeWrappers.forEach { it?.childStream = null }
 
             source.releasePeriod(currentPeriod)
             seekChildId?.let { releaseChildSource(it) }
 
-            val seconds = Util.usToMs(positionUs) / 1000
             val item = getMediaItem()
             val newUri = MusicUtil.getStreamUri(item.mediaId, seconds.toInt())
             val newMediaItem = item.buildUpon().setUri(newUri).build()
@@ -334,14 +408,29 @@ class TranscodingMediaSource(
 
             currentPeriod.selectTracks(validSelections, validFlags, childStreams, streamResetFlags, 0)
 
+            val cutoffUs = minAllowedSampleTimeUs
+            minAllowedSampleTimeUs = C.TIME_UNSET
             for (i in 0 until validSize) {
-                activeWrappers[i]?.childStream = childStreams[i]
+                activeWrappers[i]?.let { wrapper ->
+                    wrapper.childStream = childStreams[i]
+                    wrapper.dropUpToUs = cutoffUs
+                }
             }
         }
 
-        private inner class OffsetSampleStream(var childStream: SampleStream?) : SampleStream {
-            override fun isReady() = childStream?.isReady ?: false
+        private inner class OffsetSampleStream(
+                var childStream: SampleStream?,
+                var dropUpToUs: Long = C.TIME_UNSET
+        ) : SampleStream {
+            override fun isReady() =
+                pendingDeferredRetryError == null && (childStream?.isReady ?: false)
+
             override fun maybeThrowError() {
+                pendingDeferredRetryError?.let { throw it }
+                if (isReloading) {
+                    currentPeriod.maybeThrowPrepareError()
+                    return
+                }
                 childStream?.maybeThrowError()
             }
 
@@ -350,12 +439,35 @@ class TranscodingMediaSource(
                     buffer: DecoderInputBuffer,
                     readFlags: Int
             ): Int {
+                if (pendingDeferredRetryError != null) return C.RESULT_NOTHING_READ
                 val stream = childStream ?: return C.RESULT_NOTHING_READ
-                val result = stream.readData(formatHolder, buffer, readFlags)
-                if (result == C.RESULT_BUFFER_READ && !buffer.isEndOfStream) {
-                    buffer.timeUs += currentOffsetUs
+                val isPeek = (readFlags and SampleStream.FLAG_PEEK) != 0
+
+                while (true) {
+                    val result = stream.readData(formatHolder, buffer, readFlags)
+                    if (result != C.RESULT_BUFFER_READ || buffer.isEndOfStream) {
+                        return result
+                    }
+                    val adjustedTimeUs = buffer.timeUs + currentOffsetUs
+                    if (dropUpToUs != C.TIME_UNSET && adjustedTimeUs <= dropUpToUs) {
+                        if (isPeek) {
+                            // Advance past the overlapping sample without consuming any valid sample.
+                            buffer.clear()
+                            val consumeFlags = readFlags and SampleStream.FLAG_PEEK.inv()
+                            stream.readData(formatHolder, buffer, consumeFlags)
+                        }
+                        buffer.clear()
+                        continue
+                    }
+                    buffer.timeUs = adjustedTimeUs
+                    if (!isPeek) {
+                        dropUpToUs = C.TIME_UNSET
+                        if (adjustedTimeUs > lastDeliveredPositionUs) {
+                            lastDeliveredPositionUs = adjustedTimeUs
+                        }
+                    }
+                    return result
                 }
-                return result
             }
 
             override fun skipData(positionUs: Long) =
@@ -387,6 +499,9 @@ class TranscodingMediaSource(
     }
 
     private companion object {
+        const val TAG = "TranscodingMediaSource"
         const val BASE_CHILD_ID = 0
+        const val DEFERRED_RETRY_RESUME_THRESHOLD_US = C.MICROS_PER_SECOND
+        const val MAX_DEFERRED_RETRY_RELOADS = 2
     }
 }
