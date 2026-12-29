@@ -43,6 +43,13 @@ public class NavigationController {
         helper.setSystemBarsVisibility(activity, visibility);
     }
 
+    public void setSystemBarsVisibility(
+            AppCompatActivity activity,
+            boolean visibility,
+            boolean keepNavigationBarVisible) {
+        helper.setSystemBarsVisibility(activity, visibility, keepNavigationBarVisible);
+    }
+
     public void setHamburgerMenuForLandscape(AppCompatActivity activity, MaterialToolbar toolbar) {
         helper.sethamburgerMenuIconOnToolbar(activity, toolbar);
     }

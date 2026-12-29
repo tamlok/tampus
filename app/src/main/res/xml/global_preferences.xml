@@ -75,6 +75,12 @@
             android:title="@string/settings_hide_bottom_navbar_on_portrait"
             android:key="hide_bottom_navbar_on_portrait"
             android:summary="@string/settings_hide_bottom_navbar_on_portrait_summary"/>
+
+        <SwitchPreference
+            android:title="@string/settings_keep_navbar_visible_on_landscape"
+            android:defaultValue="false"
+            android:key="keep_navbar_visible_on_landscape"
+            android:summary="@string/settings_keep_navbar_visible_on_landscape_summary"/>
         
         <SwitchPreference
             android:layout_height="match_parent"

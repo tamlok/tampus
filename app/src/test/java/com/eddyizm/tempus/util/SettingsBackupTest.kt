@@ -24,6 +24,7 @@ class SettingsBackupTest {
         "color_accent" to "HEX:#FF1976D2",
         "language" to "de-DE",
         "wifi_only" to true,
+        "keep_navbar_visible_on_landscape" to true,
         "tile_size" to "3",
         "selected_equalizer" to "1",
         "loudness_preamp" to -3,
@@ -49,7 +50,7 @@ class SettingsBackupTest {
     fun keysCoverTheSettingsScreen() {
         for (key in listOf("language", "selected_equalizer", "replay_gain_mode", "loudness_preamp",
                 "wifi_only", "download_wifi_only", "lan_remote_enabled", "network_ping_timeout_base",
-                "auto_play_on_start")) {
+                "auto_play_on_start", "keep_navbar_visible_on_landscape")) {
             assertTrue(key, key in keys)
         }
         // Every list on the screen gets its values from the XML, except the ones filled in at runtime.

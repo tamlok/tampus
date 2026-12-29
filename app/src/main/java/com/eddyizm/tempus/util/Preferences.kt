@@ -50,6 +50,7 @@ object Preferences {
     private const val LANDSCAPE_ITEMS_PER_ROW = "landscape_items_per_row"
     private const val ENABLE_DRAWER_ON_PORTRAIT = "enable_drawer_on_portrait"
     private const val HIDE_BOTTOM_NAVBAR_ON_PORTRAIT = "hide_bottom_navbar_on_portrait"
+    private const val KEEP_NAVBAR_VISIBLE_ON_LANDSCAPE = "keep_navbar_visible_on_landscape"
     private const val IMAGE_SIZE = "image_size"
     private const val MAX_BITRATE_WIFI = "max_bitrate_wifi"
     private const val MAX_BITRATE_MOBILE = "max_bitrate_mobile"
@@ -612,6 +613,11 @@ object Preferences {
     @JvmStatic
     fun getHideBottomNavbarOnPortrait(): Boolean {
         return App.getInstance().preferences.getBoolean(HIDE_BOTTOM_NAVBAR_ON_PORTRAIT, false)
+    }
+
+    @JvmStatic
+    fun getKeepNavbarVisibleOnLandscape(): Boolean {
+        return App.getInstance().preferences.getBoolean(KEEP_NAVBAR_VISIBLE_ON_LANDSCAPE, false)
     }
 
     @JvmStatic

@@ -5,6 +5,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.media.audiofx.AudioEffect;
 import android.net.Uri;
@@ -266,6 +267,7 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
         actionClearCoverArtCache();
         updateCoverArtCacheSummary();
         actionKeepScreenOn();
+        actionKeepNavbarVisibleOnLandscape();
         actionAutoDownloadLyrics();
         actionMiniPlayerHeart();
         actionLanRemote();
@@ -1174,6 +1176,21 @@ public class SettingsContainerFragment extends PreferenceFragmentCompat {
                     activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 } else {
                     activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                }
+            }
+            return true;
+        });
+    }
+
+    private void actionKeepNavbarVisibleOnLandscape() {
+        Preference preference = findPreference("keep_navbar_visible_on_landscape");
+        if (preference == null) return;
+        preference.setOnPreferenceChangeListener((pref, newValue) -> {
+            if (newValue instanceof Boolean && activity != null) {
+                boolean isLandscape = getResources().getConfiguration().orientation
+                        == Configuration.ORIENTATION_LANDSCAPE;
+                if (isLandscape) {
+                    activity.setSystemBarsVisibility(false, (Boolean) newValue);
                 }
             }
             return true;

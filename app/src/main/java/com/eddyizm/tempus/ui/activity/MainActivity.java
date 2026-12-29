@@ -173,6 +173,7 @@ public class MainActivity extends BaseActivity {
         init();
         setupLoginRedirection(savedInstanceState != null);
         toggleNavigationDrawerLockOnOrientationChange();
+        setSystemBarsVisibility(!isLandscape);
         checkConnectionType();
         checkTempusUpdate();
 
@@ -459,7 +460,7 @@ public class MainActivity extends BaseActivity {
             navigationController.setNavbarVisibility(true);
             navigationController.setSystemBarsVisibility(this, true);
         } else {
-            // Hide app navbar + hide system bars
+            // Hide app navbar + apply landscape system bar visibility
             bottomSheetController.setPeekHeight(56, displayDensity);
             navigationController.setNavbarVisibility(false);
             navigationController.setSystemBarsVisibility(this, false);
@@ -480,6 +481,10 @@ public class MainActivity extends BaseActivity {
 
     public void setSystemBarsVisibility(boolean visibility) {
         navigationController.setSystemBarsVisibility(this, visibility);
+    }
+
+    public void setSystemBarsVisibility(boolean visibility, boolean keepNavigationBarVisible) {
+        navigationController.setSystemBarsVisibility(this, visibility, keepNavigationBarVisible);
     }
 
     /*

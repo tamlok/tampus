@@ -175,18 +175,36 @@ public class NavigationHelper {
 
     @OptIn(markerClass = UnstableApi.class)
     public void setSystemBarsVisibility(AppCompatActivity activity, boolean visibility) {
-        WindowInsetsControllerCompat insetsController;
+        setSystemBarsVisibility(activity, visibility, Preferences.getKeepNavbarVisibleOnLandscape());
+    }
+
+    @OptIn(markerClass = UnstableApi.class)
+    public void setSystemBarsVisibility(
+            AppCompatActivity activity,
+            boolean visibility,
+            boolean keepNavigationBarVisible) {
         Window window = activity.getWindow();
         View decorView = window.getDecorView();
-        insetsController = new WindowInsetsControllerCompat(window, decorView);
+        WindowInsetsControllerCompat insetsController =
+                new WindowInsetsControllerCompat(window, decorView);
+        applySystemBarsVisibility(insetsController, visibility, keepNavigationBarVisible);
+    }
 
+    static void applySystemBarsVisibility(
+            WindowInsetsControllerCompat insetsController,
+            boolean visibility,
+            boolean keepNavigationBarVisible) {
         if (visibility) {
             insetsController.show(WindowInsetsCompat.Type.navigationBars());
             insetsController.show(WindowInsetsCompat.Type.statusBars());
             insetsController.setSystemBarsBehavior(
                     WindowInsetsControllerCompat.BEHAVIOR_DEFAULT);
         } else {
-            insetsController.hide(WindowInsetsCompat.Type.navigationBars());
+            if (keepNavigationBarVisible) {
+                insetsController.show(WindowInsetsCompat.Type.navigationBars());
+            } else {
+                insetsController.hide(WindowInsetsCompat.Type.navigationBars());
+            }
             insetsController.hide(WindowInsetsCompat.Type.statusBars());
             insetsController.setSystemBarsBehavior(
                     WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
