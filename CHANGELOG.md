@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.5.1](https://github.com/tamlok/tampus/releases/tag/v1.5.1) (2026-12-30)
+## What's Changed
+* fix(playback): defer background cold-start auto-play on Android 12+ (API 31+) instead of starting an un-foregrounded service, preventing `ForegroundServiceStartNotAllowedException` and service teardown; resume cleanly on foreground return
+* fix(playback): speed up large saved-queue restoration by batching cached download lookups and caching parsed OpenSubsonic extensions
+* fix(media): handle foreground Play/Pause media keys during in-flight queue restoration and keep DOWN/UP pairs matched across restore completion or disconnect
+
 ## [1.5.0](https://github.com/tamlok/tampus/releases/tag/v1.5.0) (2026-12-29)
 ## What's Changed
 * feat(ui): add UI setting to keep the Android navigation bar visible in landscape while keeping the status bar hidden
