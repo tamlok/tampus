@@ -130,6 +130,8 @@ class TranscodingMediaSource(
         private var localCallback: MediaPeriod.Callback? = null
         internal var currentOffsetUs: Long = 0
         private var isReloading = false
+        private var hasNotifiedPrepared = false
+        private var pendingInitialSeekUs: Long = C.TIME_UNSET
         private var seekChildId: Int? = null
 
         private var lastSelections: Array<out ExoTrackSelection?>? = null
@@ -144,11 +146,12 @@ class TranscodingMediaSource(
 
         override fun prepare(callback: MediaPeriod.Callback, positionUs: Long) {
             localCallback = callback
+            pendingInitialSeekUs = if (positionUs >= C.MICROS_PER_SECOND) positionUs else C.TIME_UNSET
             currentPeriod.prepare(this, positionUs)
         }
 
         override fun maybeThrowPrepareError() {
-            if (!isReloading) currentPeriod.maybeThrowPrepareError()
+            if (!isReloading || !hasNotifiedPrepared) currentPeriod.maybeThrowPrepareError()
         }
 
         override fun getTrackGroups() = currentPeriod.trackGroups
@@ -251,7 +254,7 @@ class TranscodingMediaSource(
         }
 
         override fun continueLoading(isLoading: LoadingInfo): Boolean {
-            if (isReloading) return false
+            if (isReloading && hasNotifiedPrepared) return false
             val builder = isLoading.buildUpon()
             builder.setPlaybackPositionUs(isLoading.playbackPositionUs - currentOffsetUs)
             return currentPeriod.continueLoading(builder.build())
@@ -260,17 +263,33 @@ class TranscodingMediaSource(
         override fun isLoading() = isReloading || currentPeriod.isLoading
 
         override fun onPrepared(mediaPeriod: MediaPeriod) {
-            if (isReloading && mediaPeriod == currentPeriod) {
+            if (mediaPeriod != currentPeriod) return
+            if (isReloading) {
                 isReloading = false
-                restoreTracks()
-                localCallback?.onContinueLoadingRequested(this)
+                if (hasNotifiedPrepared) {
+                    restoreTracks()
+                    localCallback?.onContinueLoadingRequested(this)
+                } else {
+                    hasNotifiedPrepared = true
+                    localCallback?.onPrepared(this)
+                }
             } else {
+                val initialSeekUs = pendingInitialSeekUs
+                pendingInitialSeekUs = C.TIME_UNSET
+                if (initialSeekUs != C.TIME_UNSET &&
+                    currentPeriod.getAdjustedSeekPositionUs(initialSeekUs, SeekParameters.DEFAULT) == 0L
+                ) {
+                    reloadSource(initialSeekUs)
+                    return
+                }
+                hasNotifiedPrepared = true
                 localCallback?.onPrepared(this)
             }
         }
 
         override fun onContinueLoadingRequested(source: MediaPeriod) {
-            if (!isReloading) localCallback?.onContinueLoadingRequested(this)
+            if (source != currentPeriod) return
+            if (!isReloading || !hasNotifiedPrepared) localCallback?.onContinueLoadingRequested(this)
         }
 
         private fun reloadSource(positionUs: Long) {
