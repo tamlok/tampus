@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="mockup/svg/tempus-horizontal-banner-dark.png" width="250">
-    <img alt="tampus" title="tampus" src="mockup/svg/tempus-horizontal-banner.png" width="250">
+    <source media="(prefers-color-scheme: dark)" srcset="mockup/svg/tampus-horizontal-banner-dark.svg" width="250">
+    <img alt="Tampus" title="Tampus" src="mockup/svg/tampus-horizontal-banner.svg" width="250">
   </picture>
 </p>
 
@@ -20,9 +20,19 @@
 </a>
 </div>
 
-**tampus** is a fork of [Tempus](https://github.com/eddyizm/tempus), an open-source and privacy-focused music client for Subsonic built natively for Android. It lets you browse, stream, and download your Subsonic music library with support for gapless playback, ReplayGain, playlists, podcasts, internet radio, transcoding, multiple libraries, widgets, and (in the `tempus` flavor) Android Auto and Chromecast.
+**Tampus** is a fork of [Tempus](https://github.com/eddyizm/tempus), an open-source and privacy-focused music client for Subsonic built natively for Android. It lets you browse, stream, and download your Subsonic music library with support for gapless playback, ReplayGain, playlists, podcasts, internet radio, transcoding, multiple libraries, and widgets.
 
-It installs alongside upstream Tempus as a separate app and checks for updates from [tamlok/tampus releases](https://github.com/tamlok/tampus/releases).
+It installs alongside upstream Tempus as a separate app. Prebuilt APKs are published on [tamlok/tampus releases](https://github.com/tamlok/tampus/releases):
+
+- `tampus.apk` — standard build with Android Auto, Chromecast, and GitHub update checks.
+- `tampus-degoogled.apk` — Google-free build without Android Auto, Chromecast, or GitHub update checks.
+
+## Highlights Beyond Upstream
+
+- **Resilient playback & queue restore**: Auto play on start with offline/network outage recovery, saved queue restoration across service restarts, and foreground Play/Pause media key handling.
+- **Lyrics & landscape layout**: 3-state lyrics toggle with persistence and landscape inline mode, fixed two-column landscape album/playlist header, and an option to keep the navigation bar visible in landscape.
+- **Home shortcuts & recommendations**: Server radio stations and Favorite songs shuffle on Home, plus OpenSubsonic `getSonicSimilarTracks` support (when supported by your server) for track Instant Mix and Continuous Play.
+- **Storage & diagnostics**: Streaming cache limits up to 10 GiB and 20 GiB, plus an optional local redacted debug log recorder in Debugging settings.
 
 ## Docs
 

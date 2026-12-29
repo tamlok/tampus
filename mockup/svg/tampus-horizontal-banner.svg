@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 300" width="1280" height="300" role="img" aria-label="Tampus">
+  <defs>
+    <linearGradient id="tampus-ring" x1="122.34" y1="23.55" x2="377.69" y2="465.83" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#4E8D9C"/>
+      <stop offset="1" stop-color="#85C79A"/>
+    </linearGradient>
+    <linearGradient id="tampus-disc" x1="116.21" y1="67.61" x2="403.29" y2="429.34" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#123458" stop-opacity="0.851"/>
+      <stop offset="1" stop-color="#123458" stop-opacity="0.949"/>
+    </linearGradient>
+    <linearGradient id="tampus-sheen" x1="420.63" y1="403.74" x2="78.4" y2="117.92" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#EDF7BD" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#EDF7BD" stop-opacity="0.361"/>
+    </linearGradient>
+  </defs>
+
+  <text
+    x="480"
+    y="220"
+    text-anchor="middle"
+    fill="#123458"
+    font-family="Inter, 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif"
+    font-size="242"
+    font-weight="700"
+    letter-spacing="-6">Tampus</text>
+
+  <g transform="translate(988, 16) scale(0.536)">
+    <path
+      fill="url(#tampus-ring)"
+      d="M250,0c138.07,0 250,111.93 250,250S388.07,500 250,500 0,388.07 0,250 111.93,0 250,0ZM250,235c-8.28,0 -15,6.72 -15,15c0,8.28 6.72,15 15,15c8.28,0 15,-6.72 15,-15c0,-8.28 -6.72,-15 -15,-15Z"/>
+    <path
+      fill="url(#tampus-disc)"
+      d="M250.41,20.5c126.89,0 229.75,102.86 229.75,229.75c0,126.89 -102.86,229.75 -229.75,229.75c-126.89,0 -229.75,-102.86 -229.75,-229.75C20.66,123.36 123.53,20.5 250.41,20.5ZM250.85,161.82c-49.09,0 -88.88,39.79 -88.88,88.88c0,49.09 39.79,88.88 88.88,88.88c49.09,0 88.88,-39.79 88.88,-88.88c0,-49.09 -39.79,-88.88 -88.88,-88.88Z"/>
+    <path
+      fill="url(#tampus-sheen)"
+      d="M453.23,307.8c-18.5,72.24 -73.8,129.26 -144.2,148.92l-36.39,-138.74c21.97,-7.21 39.22,-24.84 45.88,-47.06l134.71,36.88Z"/>
+    <path
+      fill="url(#tampus-sheen)"
+      d="M228.3,183.04c-21.73,7.15 -38.82,24.5 -45.62,46.39L47.5,192.42c18.5,-72.24 73.8,-129.26 144.2,-148.92l36.6,139.54Z"/>
+    <path
+      fill="#EDF7BD"
+      fill-opacity="0.851"
+      d="M250.5,179.5c39.21,0 71,31.79 71,71s-31.79,71 -71,71s-71,-31.79 -71,-71s31.79,-71 71,-71ZM250,235c-8.28,0 -15,6.72 -15,15c0,8.28 6.72,15 15,15c8.28,0 15,-6.72 15,-15c0,-8.28 -6.72,-15 -15,-15Z"/>
+  </g>
+</svg>
