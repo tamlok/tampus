@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.5.2](https://github.com/tamlok/tampus/releases/tag/v1.5.2) (2026-12-30)
+## What's Changed
+* fix(playback): prevent chunked transcoded streams from restarting at 0:00 after transient mid-stream drops by resuming via OpenSubsonic `timeOffset` instead of Media3's deferred retry from byte 0
+* chore(debug): log track positions on discontinuities and URL-free load-error diagnostics in `BaseMediaService`
+
 ## [1.5.1](https://github.com/tamlok/tampus/releases/tag/v1.5.1) (2026-12-30)
 ## What's Changed
 * fix(playback): defer background cold-start auto-play on Android 12+ (API 31+) instead of starting an un-foregrounded service, preventing `ForegroundServiceStartNotAllowedException` and service teardown; resume cleanly on foreground return
