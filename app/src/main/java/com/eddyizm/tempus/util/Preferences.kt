@@ -799,9 +799,7 @@ object Preferences {
 
     @JvmStatic
     fun showServerUnreachableDialog(): Boolean {
-        return App.getInstance().preferences.getLong(
-                SERVER_UNREACHABLE, 0
-        ) + 86400000 < System.currentTimeMillis()
+        return false
     }
 
     @JvmStatic
